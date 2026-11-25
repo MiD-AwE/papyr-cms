@@ -16,10 +16,13 @@ declare(strict_types=1);
  *     updates the label in place (no reload) and the file loses its marker;
  *     Make draft puts it back
  *   - hand-made page: Make draft only, never trash
+ *   - a page the web server can't write: Publish / Make draft disabled, with
+ *     the reason; the flag is admin-only (absent from the visitor payload)
  *   - trash needs a second click; then the node disappears and the file is
  *     in _trash/
- *   - folder card: New page here → title → name follows → Create → the new
- *     node appears and the file exists, as a draft
+ *   - folder card: New page here → title → name follows → the name can be
+ *     edited and then stops following → Create → the new node appears at the
+ *     edited path and the file exists, as a draft
  *   - visitor card: no Modified / Origin / actions
  */
 
@@ -42,6 +45,8 @@ ini_set('error_log', "$tmp/cli-errors.log");
 copy(dirname(__DIR__, 2) . '/map.php', "$site/map.php");
 file_put_contents("$site/index.php", bootPage('<h1>Home</h1>'));
 file_put_contents("$site/hand.php", bootPage('<h1>Hand</h1>'));
+file_put_contents("$site/locked.php", bootPage('<h1>Locked</h1>'));
+chmod("$site/locked.php", 0444);     // as a hand-made page the web server can't write
 $scanner = new Scanner(['t' => ['root' => $site, 'label' => 'T', 'ignore_files' => ['nav.php']]], "$site/_papyr/cache/manifest.json", 0);
 $writer  = new PageWriter($scanner, 't', ['root' => $site, 'template' => 'sites/papyr-cms/page.html.twig'], "$site/_papyr");
 $st      = new Starters($site, "$site/_papyr");
@@ -61,6 +66,7 @@ try {
     $vj = json_encode($v, JSON_UNESCAPED_SLASHES);
     check('visitor: no mtime, no cms_managed', $vj !== 'null' && !str_contains($vj, '"mtime"') && !str_contains($vj, '"cms_managed"'), substr($vj, 0, 120));
     check('visitor: no pages API', array_key_exists('pages', $v) && $v['pages'] === null);
+    check('visitor: no writable flag', !str_contains($vj, '"writable"'));
     check('visitor: no drafts', !str_contains($vj, 'guides/start.php') && str_contains($vj, 'guides/keep.php'));
     $admin = adminCookie($U, 'test-admin-pass');
     $a = $payload(http("$U/map.php", $admin)[2]);
@@ -68,6 +74,13 @@ try {
     check('admin: pages API', ($a['pages']['api'] ?? '') === "/$base/_papyr/api/pages.php");
     check('admin: starters, no paths', count($a['pages']['starters'] ?? []) === 4 && !str_contains($aj, $tmp) && !str_contains($aj, 'page.html.twig'));
     check('admin: drafts and metadata', str_contains($aj, '"guides/start.php"') && str_contains($aj, '"cms_managed":true'));
+    $flag = function (array $n, string $path) use (&$flag) {
+        if (($n['path'] ?? null) === $path) { return $n['writable'] ?? 'missing'; }
+        foreach ($n['children'] ?? [] as $c) { $r = $flag($c, $path); if ($r !== 'none') { return $r; } }
+        return 'none';
+    };
+    check('admin: writable flag per page', $flag($a['root'] ?? [], 'locked.php') === false && $flag($a['root'] ?? [], 'hand.php') === true,
+        json_encode([$flag($a['root'] ?? [], 'locked.php'), $flag($a['root'] ?? [], 'hand.php')]));
 
     if ($chrome === '') {
         echo "SKIP  browser part: no headless Chromium on PATH\n";
@@ -104,7 +117,10 @@ f.onload = function () {
       wait(function () { return /Now a draft/.test(msg()); }, function () {
         R.afterDemote = { labels: labels() };
         go('#node=hand.php', '/hand.php', function () {
-          R.handCard = { demote: !!btn('demote'), trash: !!btn('trash') };
+          R.handCard = { demote: !!btn('demote'), trash: !!btn('trash'), disabled: btn('demote').disabled, reason: !!card().querySelector('.psm-locked') };
+          go('#node=locked.php', '/locked.php', function () {
+          var b = btn('demote');
+          R.lockedCard = { demote: !!b, disabled: b && b.disabled, reason: (card().querySelector('.psm-locked') || {}).textContent || '' };
           go('#node=guides/keep.php', '/guides/keep.php', function () {
             btn('trash').click();
             R.armed = btn('trash').textContent;
@@ -120,6 +136,12 @@ f.onload = function () {
                 form.elements.title.dispatchEvent(new Event('input', { bubbles: true }));
                 R.slug = form.elements.slug.value;
                 R.newPath = card().querySelector('.psm-new-path').textContent;
+                form.elements.slug.value = 'fresh-start';
+                form.elements.slug.dispatchEvent(new Event('input', { bubbles: true }));
+                form.elements.title.value = 'Fresh Ideas';
+                form.elements.title.dispatchEvent(new Event('input', { bubbles: true }));
+                R.editedSlug = form.elements.slug.value;
+                R.editedPath = card().querySelector('.psm-new-path').textContent;
                 form.requestSubmit();
                 wait(function () { return /Created/.test(msg()); }, function () {
                   R.afterCreate = { labels: labels(), msg: msg(), selected: card().querySelector('.psm-path').textContent };
@@ -127,6 +149,7 @@ f.onload = function () {
                 });
               });
             });
+          });
           });
         });
       });
@@ -153,14 +176,21 @@ HTML;
             check('make draft: label back to draft', in_array('Start (draft)', $R['afterDemote']['labels'] ?? [], true));
             check('… file has the marker again', str_contains((string) file_get_contents("$site/guides/start.php"), '<!-- papyr:draft -->'));
             check('hand-made card: Make draft, no trash', ($R['handCard']['demote'] ?? false) && !($R['handCard']['trash'] ?? true));
+            check('… writable, so enabled with no reason', ($R['handCard']['disabled'] ?? true) === false && ($R['handCard']['reason'] ?? true) === false);
+            check('unwritable page: Make draft disabled', ($R['lockedCard']['demote'] ?? false) && ($R['lockedCard']['disabled'] ?? false), json_encode($R['lockedCard'] ?? null));
+            check('… with a reason pointing to UPGRADING', str_contains((string) ($R['lockedCard']['reason'] ?? ''), "can't write this file")
+                && str_contains((string) ($R['lockedCard']['reason'] ?? ''), 'UPGRADING.md'), (string) ($R['lockedCard']['reason'] ?? ''));
             check('trash needs a second click', str_contains((string) ($R['armed'] ?? ''), 'Click again') && ($R['stillThere'] ?? false));
             check('trash: node gone, file in _trash/', !in_array('Keep', $R['afterTrash']['labels'] ?? ['Keep'], true) && !file_exists("$site/guides/keep.php")
                 && glob("$site/_trash/*_guides_keep.php") !== [], json_encode($R['afterTrash'] ?? null));
             check('new page form opens on a folder', $R['formShown'] ?? false);
             check('name follows the title', ($R['slug'] ?? '') === 'fresh-ideas' && ($R['newPath'] ?? '') === '/guides/fresh-ideas.php', json_encode([$R['slug'] ?? null, $R['newPath'] ?? null]));
-            check('created: node appears and is selected', in_array('Fresh Ideas (draft)', $R['afterCreate']['labels'] ?? [], true)
-                && ($R['afterCreate']['selected'] ?? '') === '/guides/fresh-ideas.php', json_encode($R['afterCreate'] ?? null));
-            check('… file written as a draft', str_contains((string) @file_get_contents("$site/guides/fresh-ideas.php"), '<!-- papyr:draft -->'));
+            check('name is editable; once edited it stops following the title', ($R['editedSlug'] ?? '') === 'fresh-start'
+                && ($R['editedPath'] ?? '') === '/guides/fresh-start.php', json_encode([$R['editedSlug'] ?? null, $R['editedPath'] ?? null]));
+            check('created: node appears at the edited path and is selected', in_array('Fresh Ideas (draft)', $R['afterCreate']['labels'] ?? [], true)
+                && ($R['afterCreate']['selected'] ?? '') === '/guides/fresh-start.php', json_encode($R['afterCreate'] ?? null));
+            check('… file written as a draft', str_contains((string) @file_get_contents("$site/guides/fresh-start.php"), '<!-- papyr:draft -->')
+                && !file_exists("$site/guides/fresh-ideas.php"));
             // Visitor: a fresh browser session with no cookie.
             file_put_contents("$site/harness-visitor.html", '<!DOCTYPE html><html><body><pre id="out">not run</pre><script>'
                 . 'var f=document.createElement("iframe");f.style.cssText="width:1200px;height:900px";document.body.appendChild(f);'

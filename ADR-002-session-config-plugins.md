@@ -677,6 +677,40 @@ Decisions and deviations (recorded so they stay true):
       move groups the panel discovered (hsl-test).
 - [x] Removing the starter folder later does not break pages made from it (starters-test).
 
+### After E2 — from local testing (2026-11-24)
+
+- **Unwritable pages.** "Make draft" on a hand-made `about.php` (owned by the developer, `644`)
+  failed with *could not write about.php*. The admin graph now carries `writable` per page
+  (`MapTree::fromNav()` takes an injected `writableFor`, like `themeFor`; the plugin passes
+  `papyr()->pageWritable()`, `pages.php` its own `is_writable`). When it is false the card
+  disables Publish / Make draft and says why, pointing to UPGRADING.md "Hand-made pages".
+  Admin only: the flag is dropped from the visitor payload with the other file metadata.
+  The server still answers the same error if a request is sent anyway. Test: mapcard-test.
+- **Every create path has an editable page name with a path preview.** Add Page: the name
+  follows the title until edited, preview `folder/name.php` (addpage-test). The map's New page
+  here: the same, now tested with a manual edit that stops the name following the title and
+  is the path created (mapcard-test).
+
+### Future — Rename / Move (not built)
+
+A page action (map card and dashboard) to change a page's path. Requirements:
+
+- **Through PageWriter only**, behind `guardPath()` on both the old and new path; admin + CSRF
+  + same-origin in `pages.php` (`action: "move"`, `path`, `dir`, `slug`).
+- **Refuses to overwrite** (409 if the new path exists, like `create`); the new folder is
+  created if needed; a page the web server can't write or whose folder it can't write is
+  refused before anything moves.
+- **Moves what belongs to the page with it:** `data/themes/{key}.json` and
+  `data/comments/{key}.json` (the key comes from the path, so both would otherwise be
+  orphaned). If either target already exists, refuse before moving anything; if a later step
+  fails, move back what already moved.
+- **Warns before it runs:** links to the old path (nav is rebuilt, but hand-written links in
+  other pages, bookmarks and search results) will break. The card states this on the first
+  click and moves on the second, as trash does. No redirect stubs in v1.
+- `cms_managed` and `draft` carry over; the manifest is rescanned, and the reply carries the
+  graph so the map updates in place.
+- Hand-made pages: offered only when writable (the `writable` flag above), never forced.
+
 ## Comments invitation and invite requests (2026-11-24)
 
 **Done** (`7a62997`, `382e08d`):

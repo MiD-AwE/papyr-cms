@@ -382,10 +382,12 @@
 
   function actionsHtml(n) {
     var d = n.data, html = '<div class="psm-actions">';
+    // writable === false: the web server can't write the file, so say why instead of failing on click.
+    var locked = d.path && d.writable === false, lock = locked ? ' disabled data-locked' : '';
     if (d.path) {
       html += d.draft
-        ? '<button type="button" class="psm-act" data-act="promote">Publish</button>'
-        : '<button type="button" class="psm-act" data-act="demote">Make draft</button>';
+        ? '<button type="button" class="psm-act" data-act="promote"' + lock + '>Publish</button>'
+        : '<button type="button" class="psm-act" data-act="demote"' + lock + '>Make draft</button>';
       // cms_managed decides what is offered (a flag, not a lock): hand-made files are moved by hand.
       if (d.cms_managed) html += '<button type="button" class="psm-act is-danger" data-act="trash">Move to trash</button>';
     }
@@ -393,6 +395,10 @@
       html += '<button type="button" class="psm-act" data-act="new">New page here</button>';
     }
     html += '</div>';
+    if (locked) {
+      html += '<p class="psm-locked">The web server can\'t write this file, so Papyr can\'t publish or draft it. ' +
+        'See \u201cHand-made pages\u201d in UPGRADING.md.</p>';
+    }
     if (d.kind === 'root' || d.kind === 'dir') {
       var opts = (PAGES.starters || []).map(function (s) {
         return '<option value="' + esc(s.name) + '"' + (s.name === 'article' ? ' selected' : '') + '>' + esc(s.label) + '</option>';
@@ -428,7 +434,7 @@
       .then(function (r) { return r.json(); })
       .catch(function () { return { ok: false, error: 'Network error. Try again.' }; })
       .then(function (d) {
-        card.querySelectorAll('.psm-act').forEach(function (b) { b.disabled = false; });
+        card.querySelectorAll('.psm-act:not([data-locked])').forEach(function (b) { b.disabled = false; });
         if (!d || !d.ok) { say((d && d.error) || 'Something went wrong.'); return null; }
         return d;
       });

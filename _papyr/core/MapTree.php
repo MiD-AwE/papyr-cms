@@ -36,15 +36,17 @@ final class MapTree
      * @param string   $rootLabel Text for the root node (the site's label)
      * @param callable $themeFor  fn(string $relPath): array{color: ?array, themed: bool}
      *                            color is ['h' => float, 's' => float, 'l' => float]
+     * @param ?callable $writableFor fn(string $relPath): bool — whether the web server can
+     *                            write the file (admin graphs only; null leaves `writable` null)
      */
-    public static function fromNav(array $tree, string $rootLabel, callable $themeFor): array
+    public static function fromNav(array $tree, string $rootLabel, callable $themeFor, ?callable $writableFor = null): array
     {
         $root = self::node('/', $rootLabel, 'root');
-        self::fill($root, $tree, '', $themeFor);
+        self::fill($root, $tree, '', $themeFor, $writableFor);
         return $root;
     }
 
-    private static function fill(array &$parent, array $nodes, string $prefix, callable $themeFor): void
+    private static function fill(array &$parent, array $nodes, string $prefix, callable $themeFor, ?callable $writableFor): void
     {
         foreach ($nodes as $key => $node) {
             $key = (string) $key;
@@ -52,7 +54,7 @@ final class MapTree
             if (!empty($node['is_dir'])) {
                 $dirPath = $prefix . $key . '/';
                 $dir     = self::node($dirPath, (string) $node['title'], 'dir');
-                self::fill($dir, $node['children'] ?? [], $dirPath, $themeFor);
+                self::fill($dir, $node['children'] ?? [], $dirPath, $themeFor, $writableFor);
                 $parent['children'][] = $dir;
                 continue;
             }
@@ -66,6 +68,7 @@ final class MapTree
                 'draft'       => !empty($node['draft']),
                 'cms_managed' => !empty($node['cms_managed']),
                 'mtime'       => $node['mtime'] ?? null,
+                'writable'    => $writableFor === null ? null : (bool) $writableFor($relPath),
             ];
 
             // First index page in a container becomes that container's page.
@@ -95,6 +98,7 @@ final class MapTree
             'draft'       => false,
             'cms_managed' => false,
             'mtime'       => null,
+            'writable'    => null,
             'children'    => [],
         ];
     }

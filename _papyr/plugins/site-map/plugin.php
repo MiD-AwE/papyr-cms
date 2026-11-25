@@ -41,7 +41,10 @@ $_psmThemeFor = static function (string $relPath) use ($p): array {
     ];
 };
 
-$_psmTree = MapTree::fromNav($p->tree['nested'], $p->site['label'], $_psmThemeFor);
+// Admin: can the web server write each page? (Publish / Make draft need it.)
+$_psmWritableFor = $_psmAdmin ? static fn (string $relPath): bool => (bool) $p->pageWritable($relPath) : null;
+
+$_psmTree = MapTree::fromNav($p->tree['nested'], $p->site['label'], $_psmThemeFor, $_psmWritableFor);
 
 // Nodes contributed by boot plugins (e.g. a site's own data blocks).
 $_psmExtra = [];
@@ -60,7 +63,7 @@ if ($_psmExtra !== []) {
 // dropped server-side, not just hidden in the card.
 if (!$_psmAdmin) {
     $_psmStrip = static function (array $n) use (&$_psmStrip): array {
-        unset($n['mtime'], $n['cms_managed']);
+        unset($n['mtime'], $n['cms_managed'], $n['writable']);
         $n['children'] = array_map($_psmStrip, $n['children'] ?? []);
         return $n;
     };
@@ -202,6 +205,8 @@ $_psmAsset = static fn (string $rel): string => htmlspecialchars($p->asset('site
 .psm-act:hover, .psm-act:focus-visible { color: var(--accent); border-color: var(--accent); }
 .psm-act.is-danger:hover, .psm-act[data-armed] { color: hsl(5 80% 66%); border-color: hsl(5 80% 66%); }
 .psm-act:disabled { opacity: .5; cursor: wait; }
+.psm-act[data-locked] { cursor: not-allowed; }
+.psm-locked { margin: .45rem 0 0; font-size: .62rem; color: var(--text-dim); }
 .psm-new { display: grid; gap: .45rem; margin-top: .7rem; padding-top: .7rem; border-top: 1px solid var(--border); }
 .psm-new label { display: grid; gap: .2rem; color: var(--text-dim); font-size: .62rem; }
 .psm-new label.psm-inline { display: flex; align-items: center; gap: .4rem; color: var(--text); }

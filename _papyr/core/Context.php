@@ -178,6 +178,21 @@ final class Context
     }
 
     /**
+     * Whether the web server can write the page file, so the site map can say why
+     * Publish / Make draft are unavailable instead of failing on click. Admin only
+     * (null otherwise); a boolean, never a path.
+     */
+    public function pageWritable(string $relPath): ?bool
+    {
+        $relPath = ltrim($relPath, '/');
+        if (!$this->isAdmin() || $this->root === '' || $relPath === '' || str_contains($relPath, '..')) {
+            return null;
+        }
+        $abs = $this->root . '/' . $relPath;
+        return is_file($abs) && is_writable($abs);
+    }
+
+    /**
      * Page starters for creating pages (ADR-002 §7.3): [{name, label, description}],
      * admin only (empty otherwise), never file paths.
      */

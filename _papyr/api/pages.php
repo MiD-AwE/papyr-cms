@@ -90,7 +90,8 @@ $graph = static function () use ($scanner, $siteKey, $siteConf, $siteRoot, $conf
         ];
     };
     $label = (string) ($siteConf['label'] ?? ($config['cms']['name'] ?? 'Papyr CMS'));
-    return MapTree::fromNav(NavBuilder::tree($scanner->getPages($siteKey), true), $label, $themeFor);
+    $writableFor = static fn (string $rel): bool => is_file($siteRoot . '/' . $rel) && is_writable($siteRoot . '/' . $rel);
+    return MapTree::fromNav(NavBuilder::tree($scanner->getPages($siteKey), true), $label, $themeFor, $writableFor);
 };
 
 /** The graph node that shows $path (an index page folds into its folder), or null. */

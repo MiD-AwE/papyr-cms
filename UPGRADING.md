@@ -41,3 +41,20 @@ sudo chmod 775    . docs data/themes data/comments _papyr/cache
 the engine never writes its own code, and `_config/` is written only by the CLI tools. Only
 `_papyr/cache/` inside the engine is writable. If Add Page reports *could not write* or *could not
 create folder*, the message names the site-relative path; the full path is in the PHP error log.
+
+### Hand-made pages
+
+Pages you wrote yourself (uploaded over SFTP, or edited in your editor) are usually owned by
+you with mode `644`, so the web server can read them but not write them. Publish and Make draft
+edit the page file in place, so on those pages the site map's card disables both buttons and
+says the file isn't writable. Papyr never changes ownership itself. To let it toggle drafts on a
+hand-made page, give that file to the web server's group:
+
+```sh
+sudo chgrp daemon about.php
+chmod 664         about.php
+```
+
+You keep ownership and can still edit the file by hand. Or skip this and add or remove
+`<!-- papyr:draft -->` in your editor; Papyr picks it up on the next scan. Pages made with Add
+Page or "New page here" are created by the web server, so they are writable already.
