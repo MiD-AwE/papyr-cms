@@ -63,11 +63,16 @@ papyr-cms/                     ← site root (this repo doubles as the demo site
 ├── docs/                      ← managed content pages (e.g. docs/overview.php)
 ├── data/
 │   ├── themes/                ← {pageKey}.json — saved theme overrides, one per page
-│   └── swatches/               ← preset HSL triplet "savestates" for the theme panel
-├── assets/                    ← GSAP etc. (ignored by Scanner)
+│   ├── swatches/              ← preset HSL triplet "savestates" for the theme panel
+│   ├── blog/, shop/           ← flat-file content for the blog and shop plugins (ADR-004)
+│   └── research/              ← research claims; deny-ruled (private claims live here)
+├── assets/                    ← GSAP, Vanta/Three.js etc. (ignored by Scanner)
 ├── map.php                    ← 3D site map page: papyr_plugin('site-map')
+├── TEMPLATES.md               ← how to build pages, sections, starters and plugins (ADR-004)
 ├── _config/                   ← SITE-OWNED: sites.json, secret.php, invite.php (+ deny .htaccess)
+├── _templates/                ← SITE-OWNED starters + sections; wins over the engine's (ADR-004)
 ├── _plugins/                  ← SITE-OWNED plugins (optional; wins over a core plugin of the same name)
+│                                 blog, shop, research, research-map; _lib/ is shared, not a plugin
 │
 └── _papyr/                    ← the engine — sealed, self-contained
     ├── bootstrap.php          ← loads sites.json, instantiates $scanner / $ai
@@ -155,7 +160,7 @@ lists more than one entry.
 
 ### `_papyr/core/MapTree.php` + the `site-map` core plugin (`_papyr/plugins/site-map/`)
 - Read-only 3D site map (step 1 of the 3D Mind Map → Papyr plan, 2026-11-18; a plugin since Phase D). `map.php` at the site root is a thin page: boots `nav.php`, then `papyr_plugin('site-map')`.
-- `MapTree::attach($root, $nodes, $admin)` adds `map.nodes` provider nodes (`kind: node`): `{id, parent (page path or node id; chains allowed), text, status, color, model, link, visibility}`. Status → fixed colours (`MapTree::STATUS_COLORS`: proven/caution/disproven/open, unknown → open, never re-themed). Private nodes dropped unless admin; links site-relative only; duplicates/orphans dropped and logged; `model` carried for ADR-003 (sphere drawn).
+- `MapTree::attach($root, $nodes, $admin)` adds `map.nodes` provider nodes (`kind: node`): `{id, parent (page path or node id; chains allowed), text, status, color, model, link, visibility}`. Status → fixed colours (`MapTree::STATUS_COLORS`: proven/caution/disproven/open, unknown → open, never re-themed). Private nodes dropped unless admin; links site-relative only; duplicates/orphans dropped and logged; `model` carried for ADR-003 (sphere drawn). The first producer for this hook is the site's `research-map` boot plugin (ADR-004 §4) — `data/research/*.json` claims become nodes in the same four colours they render in on their report page.
 - `MapTree::fromNav($tree, $rootLabel, $themeFor)` reshapes a NavBuilder tree into one rooted graph (`{id, text, kind: root|dir|page, path, color, themed, draft, …, children}`). Index pages fold into their container (top-level `index.php` → root node, `docs/index.php` → Docs folder node). Theme lookup is injected, so core never reads theme files itself.
 - Admin graphs carry `writable` per page (`fromNav()`'s injected `writableFor`; plugin → `papyr()->pageWritable()`, `pages.php` → `is_writable`). False → the card disables Publish / Make draft with a pointer to UPGRADING.md "Hand-made pages". Dropped for visitors with `mtime`/`cms_managed`.
 - Node colour = the accent that page actually renders with (its saved theme, else `papyr_theme_defaults()` from load-theme.php). Drafts appear only for admin (they come from `papyr()->tree`).
@@ -189,8 +194,18 @@ lists more than one entry.
 - Add Page (dashboard) renders the chosen starter's fields and posts to `pages.php`. The site-map card (admin) offers Publish / Make draft, Move to trash (Papyr-made pages, second click confirms) and New page here on folders; visitors get no file metadata (`mtime`, `cms_managed` dropped server-side).
 - `_papyr/templates/partials/hsl-sliders.php` — the one HSL slider component (`window.PapyrHsl.build/parse`), hosted by the theme panel and Add Page. Typed colours: `149 57% 43%`, commas, `hsl(…)`, `#rrggbb`, `#rgb`.
 
+### Template library (ADR-004) — `_templates/`, `_plugins/`, `TEMPLATES.md`
+- **Site-owned; `_papyr/` untouched.** `TEMPLATES.md` is the how-to for anyone building pages or templates; `ADR-004-template-library.md` holds the decisions and eight engine proposals (none applied).
+- **Three layers, split by rendering time.** `starter.json` fields are flat scalars and a starter's Twig runs *once* at Add Page, so anything that is a **list that grows** (posts, products, claims) cannot be a starter — it reads data per request from `_plugins/`. Sections (15 site types + the engine's 4) are the layout vocabulary; 8 starters assemble them; `blog`, `shop`, `research` (render) and `research-map` (boot) are the request-time half. A plugin cannot be both: `Plugins::render()` returns early for anything already booted.
+- **Variety comes from modifiers, not more section types.** `tone`/`width`/`pad`/`align`/`flip`/`overlap`/`reveal` per band, resolved once in `_templates/sections/_base.css`. Raw colours are `--ps-c-*`; each tone class remaps the role names section CSS reads (`--ps-ink`, `--ps-band-ink`, …), so a section never decides whether it is light or dark — and the engine's four sections take tones without their CSS being edited.
+- **Site copy of `list.html.twig`** (knows the site types, wraps each band in a `ps-slot`, passes `i`). Cost: an engine change to that file no longer reaches this site. Proposals E1/E2 would remove the fork.
+- **Research ↔ map.** `data/research/{topic}.json` is the first producer for `MapTree::STATUS_COLORS` — the same claims render as status cards on their report page and as `map.nodes` on `map.php`, through one reader (`_plugins/research/lib.php`), so card and node cannot disagree. `visibility: private` is dropped server-side in both; `data/research/` is deny-ruled. The map half needs `"plugins": ["research-map"]` in `_config/sites.json` (not agent-writable).
+- **Embeds are provider + id, never a pasted iframe** (`sections/_embed.html.twig` and its PHP twin in `_plugins/_lib/bands.php`; allowlist: youtube, soundcloud; click-to-load, so nothing third-party loads until asked). **Plugin names written into a page are literals** — `PageWriter` escapes `<?` but not quotes, so a field interpolated into `papyr_plugin()` would sail through its count check.
+- **One WebGL instance per page.** `canvas.js` reuses an existing `window.THREE` (the `site-map` plugin ships a second copy of Three.js, also claiming that global) and initialises only the first `canvas` band; any other keeps its CSS gradient.
+
 ### Tests
 `php _papyr/tests/<name>-test.php` for panel, plugins, themes, templates, sections, starters, deny, comments, pages, hsl, addpage, mapcard. `deny` and `comments` run XAMPP's Apache unprivileged (`startApache()`); `hsl`, `addpage` and `mapcard` need headless Chromium (mapcard with SwiftShader WebGL). Each prints SKIP and exits 0 when its tool is missing.
+Site-owned: `php _plugins/research/test.php` covers the research reader's admin/visitor split and that its claims are legal `MapTree` nodes.
 
 ### `_papyr/core/AdminAuth.php`
 - `AdminAuth::verify(string $submitted): bool` — the one converged check both `login.php` and (indirectly, via session) every gated endpoint rely on
@@ -385,6 +400,16 @@ In priority order:
 5. **README / `sites.json.example`** for open-source release. `.gitignore`,
    `secret.php.example`, and `.htaccess.example` are already in place ahead
    of `git init`.
+6. **ADR-004's eight engine proposals** — none applied; each has a site-side
+   workaround in place today. The three worth looking at first are **E1/E2**
+   (`list.html.twig` discovering section types and passing `loop.index0`,
+   which would end this site's fork of that file), **E5** (a repeating field
+   type for Add Page, the single biggest limit on what a starter can do), and
+   **E4** (`DenyRule` covering `data/research/` the way it covers
+   `data/comments/`, instead of a hand-written rule). Also pending from
+   ADR-004 §7: adding `"plugins": ["research-map"]` to this site's entry in
+   `_config/sites.json`, without which research claims render on their page
+   but not on the map.
 
 ---
 
