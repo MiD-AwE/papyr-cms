@@ -1,0 +1,16 @@
+# Site plugin folders serve their assets (JS, images, models) but never their
+# code or manifests: entries run only through the Papyr plugin loader
+# (papyr_plugin(), or sites.json "plugins" at boot). Mirrors the rule the
+# engine ships at _papyr/plugins/.htaccess.
+#
+# Nginx ignores this file. UPGRADING.md lists the equivalent locations; add
+# _plugins/ there alongside _papyr/plugins/ when deploying behind nginx.
+<FilesMatch "\.(php|phtml|json)$">
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
+    <IfModule !mod_authz_core.c>
+        Order allow,deny
+        Deny from all
+    </IfModule>
+</FilesMatch>

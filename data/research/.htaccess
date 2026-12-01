@@ -1,0 +1,14 @@
+# Research topic files may hold claims marked "visibility": "private", which
+# the research plugins drop server-side for anyone who is not signed in as
+# admin. That protection is worthless if the JSON itself is fetchable, so this
+# folder is never served. The plugins read it from disk.
+#
+# Nginx ignores this file. UPGRADING.md lists the equivalent locations; add
+# data/research/ there alongside _config/ and data/comments/.
+<IfModule mod_authz_core.c>
+    Require all denied
+</IfModule>
+<IfModule !mod_authz_core.c>
+    Order allow,deny
+    Deny from all
+</IfModule>

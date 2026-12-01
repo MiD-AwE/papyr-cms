@@ -56,7 +56,22 @@ data/comments/
 !/_plugins/.htaccess
 # Engine templates: the deny-Twig-source rule is tracked
 !/_papyr/templates/.htaccess
+# Research topic files are never web-served: a claim marked
+# "visibility": "private" is only private if the JSON itself is unreachable
+!/data/research/.htaccess
 
 # Saved page themes are site content; only the demo homepage's theme ships
 /data/themes/*
 !/data/themes/index.json
+
+# Flat-file content for the site plugins (blog, shop, research): content, not
+# code — the same call as data/themes and data/media above. The READMEs
+# document each format and do ship; the data itself stays local, so a fresh
+# clone starts with empty feeds rather than someone else's posts.
+/data/blog/posts/*
+/data/blog/index.json
+/data/shop/*.json
+/data/research/*.json
+!/data/blog/README.md
+!/data/shop/README.md
+!/data/research/README.md

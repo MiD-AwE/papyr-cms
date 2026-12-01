@@ -1,0 +1,7 @@
+{
+    "name": "research-map",
+    "version": "1.0.0",
+    "requires": { "papyr": ">=0.2.0" },
+    "entry": "plugin.php",
+    "description": "Boot plugin: puts the claims in data/research/ onto the 3D site map as map.nodes, coloured by their four states. List it under \"plugins\" in _config/sites.json."
+}
