@@ -30,6 +30,7 @@
             "url": "http://localhost/papyr-cms/",
             "label": "papyrCMS (local dev)",
             "template": "sites/papyr-cms/page.html.twig",
+            "plugins": ["research-map"],
             "shared_partials": ["nav.php", "footer.php"],
             "ignore_files": ["nav.php", "footer.php", "header.php", "functions.php", "config.php", "tokens-enumerate.php"],
             "ignore_dirs": ["vendor", "node_modules", ".git", "assets", "css", "js", "img", "images", "fonts", "data", "BKUP", "src"],

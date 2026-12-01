@@ -7,14 +7,48 @@
 3. Replace `_papyr/` with the new release.
 4. In `_papyr/`: `composer install`, then `composer dump-autoload -o`.
 5. Open the site, sign in, confirm the theme panel's Commit button shows.
+6. Check your site's `"plugins"` list against `_papyr/config/sites.json.example` — see
+   below. An upgrade never edits your `sites.json`, so a release that ships a new boot
+   plugin leaves it switched off.
+
+## Boot plugins are opt-in, and your config is not upgraded
+
+A plugin that registers data for another plugin to draw runs at boot, which only happens
+if your site's entry in `_config/sites.json` lists it:
+
+```json
+"plugins": ["research-map"]
+```
+
+`sites.json` is yours — `migrate-config.php` moves it from `_papyr/config/` to `_config/`
+once and nothing touches it again, and `_config/sites.json` is git-ignored so it never
+arrives in a clone. **So this list does not travel.** Every new install and every other
+deployment needs the line added by hand, and `sites.json.example` is the only place to
+find out which plugins exist.
+
+`research-map` is the one that ships today. Without it, R&D report pages still render
+their claim cards and the 3D site map simply has no claim nodes on it — which is a
+perfectly valid-looking map, so nothing tells you the line is missing.
+`php _templates/http-test.php` counts the nodes and fails at zero; run it after
+deploying. A name in the list with no matching folder in `_plugins/` or
+`_papyr/plugins/` is skipped with a line in the PHP error log, so copying the example
+onto a site that lacks the plugin is harmless.
+
+Claim nodes hang off the page that owns the topic, and a **draft** page is not on a
+visitor's map — so a drafted report page shows no claim nodes to anyone but a signed-in
+admin. That is by design, and it is why `demo/` is written as drafts (ADR-004 §7).
 
 ## Web server permissions
 
 Secret files are `0640`, group = the web server's group (XAMPP: `daemon`; Debian/Ubuntu: `www-data`).
 If login says the secret file is *unreadable*: `sudo chgrp <web-group> _config/secret.php`.
 Apache: the engine writes the deny rules itself, never overwriting an existing `.htaccess`.
-`_config/`, `data/comments/` and `_trash/` deny everything; `_papyr/templates/` (shipped) and
-`_templates/` (written the first time a page boots after you create it) deny `*.twig` sources.
+`_config/`, `data/comments/` and `_trash/` deny everything; `_papyr/templates/` (shipped)
+denies `*.twig` sources. `_templates/` ships a wider rule — `.twig`, `.php`, `.phtml` and
+`.json` — because that folder holds CLI scripts as well as sources, one of which writes
+pages; the engine would otherwise write a twig-only rule there the first time a page boots
+(ADR-004 §6, E9). The engine never overwrites an existing `.htaccess`, so delete that file
+and you get the weaker rule back.
 Nginx ignores `.htaccess`; add the equivalents yourself:
 
 ```nginx
