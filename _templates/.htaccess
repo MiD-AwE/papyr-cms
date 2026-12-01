@@ -1,0 +1,25 @@
+# PapyrCMS: site templates are rendered by the engine, never served as source,
+# and the scripts in here are never run by a request.
+#
+# .twig   source for the starters and the band kit. Serving it would hand out
+#         the layout logic, and starter templates are the one place the library
+#         is allowed to contain literal PHP.
+# .php    test.php and make-demo.php are CLI tools, and make-demo.php *writes
+#         pages*. Each one refuses to run outside the CLI on its first line, but
+#         a page writer reachable over HTTP should not be relying on a single
+#         guard clause to stay unreachable — so it is denied here as well.
+# .json   starter.json holds field definitions, not secrets, but there is no
+#         reason for it to be fetchable and it keeps this rule the same shape as
+#         the one at _plugins/.htaccess.
+#
+# Nginx ignores this file. UPGRADING.md lists the equivalent locations; add
+# _templates/ there alongside _plugins/ and data/research/.
+<FilesMatch "\.(twig|php|phtml|json)$">
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
+    <IfModule !mod_authz_core.c>
+        Order allow,deny
+        Deny from all
+    </IfModule>
+</FilesMatch>

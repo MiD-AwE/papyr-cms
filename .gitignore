@@ -56,9 +56,20 @@ data/comments/
 !/_plugins/.htaccess
 # Engine templates: the deny-Twig-source rule is tracked
 !/_papyr/templates/.htaccess
+# Site templates: the deny rule covers .twig source AND the CLI scripts in
+# _templates/ (make-demo.php writes pages). It has to ship — a clone without it
+# serves the library's Twig source and exposes those scripts to a request.
+!/_templates/.htaccess
 # Research topic files are never web-served: a claim marked
 # "visibility": "private" is only private if the JSON itself is unreachable
 !/data/research/.htaccess
+
+# The demo folder is generated, not written: `php _templates/make-demo.php`
+# rebuilds all eight pages in a second from the starters they demonstrate.
+# Committing them would put ~200 KB of generated boilerplate in the diff and
+# give two sources of truth for the same layouts — and a stale demo page is
+# worse than no demo page, because it looks authored.
+/demo/
 
 # Saved page themes are site content; only the demo homepage's theme ships
 /data/themes/*
