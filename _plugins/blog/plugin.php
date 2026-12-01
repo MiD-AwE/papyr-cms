@@ -69,9 +69,10 @@ $pageUrl = $p->url($p->page['path'] ?? '');
 
 /* ---------------------------------------------------------------- one post */
 
-/* A `p` in the URL always means "show me a post", so an unusable one is a 404
-   rather than a quiet fall-through to the feed: a visitor following a broken
-   link should be told, not silently handed something else. */
+/* A `p` in the URL always means "show me a post", so an unusable one is told
+   about rather than quietly falling through to the feed: a visitor following a
+   broken link should be told, not silently handed something else. What it
+   cannot be is a *hard* 404 — see the comment at the branch below. */
 $asked = is_string($_GET['p'] ?? null) && trim($_GET['p']) !== '';
 $want  = slug($_GET['p'] ?? '');
 
@@ -82,7 +83,10 @@ if ($asked) {
            the time a band renders the page has already sent <head> and the
            nav — so in practice this is a soft 404 with the message below. The
            engine would need to let a plugin signal a status before output for
-           this to be a hard 404; listed as proposal E10 in ADR-004 §6. */
+           this to be a hard 404; listed as proposal E8 in ADR-004 §6.
+           Verified over HTTP: _templates/http-test.php asks for a slug that
+           does not exist and asserts 200 plus this message, so the soft part is
+           a recorded fact rather than an assumption. */
         if (!headers_sent()) {
             http_response_code(404);
         }
