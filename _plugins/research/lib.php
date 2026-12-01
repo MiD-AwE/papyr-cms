@@ -144,3 +144,51 @@ function topicForPage(string $pageKey): string
     $t = strtolower(str_replace('_', '-', trim($pageKey)));
     return preg_match('/^[a-z0-9][a-z0-9_-]{0,79}$/', $t) === 1 ? $t : '';
 }
+
+/**
+ * The same question asked from a page *path* rather than a page key, for
+ * callers that hold the map's page list (research-map does) instead of the
+ * current page's key: "demo/report.php" → "demo-report".
+ *
+ * This is the only direction that can be answered, and the reason the map
+ * plugin asks it this way round. Going the other way — topic to page — means
+ * guessing which of a topic's "-" used to be a "/", and there is no way to
+ * know: "demo-report" could be demo/report.php or demo-report.php, and
+ * "demo-rnd-report" has four readings. The map plugin therefore asks this of
+ * every page it already has and keeps the answers, which needs no guess and
+ * accepts every spelling at once.
+ *
+ * Mirrors papyr_page_key() (_papyr/api/load-theme.php) deliberately: "/" to
+ * "_", extension dropped. Anything that is not a .php page is not a page.
+ */
+function topicForPagePath(string $path): string
+{
+    $path = ltrim(trim($path), '/');
+    if (!str_ends_with(strtolower($path), '.php')) {
+        return '';
+    }
+    return topicForPage(pathinfo(str_replace('/', '_', $path), PATHINFO_FILENAME));
+}
+
+/**
+ * topic => the page it belongs to, built from the pages the map actually has.
+ * First page wins when two spell the same topic, so the result is stable; the
+ * pages come from Scanner in sorted order.
+ *
+ * @param list<string> $paths page paths, as in Context::$tree['pages'] keys
+ * @return array<string, string>
+ */
+function pagesByTopic(array $paths): array
+{
+    $out = [];
+    foreach ($paths as $path) {
+        if (!is_string($path)) {
+            continue;
+        }
+        $topic = topicForPagePath($path);
+        if ($topic !== '' && !isset($out[$topic])) {
+            $out[$topic] = $path;
+        }
+    }
+    return $out;
+}

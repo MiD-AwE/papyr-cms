@@ -25,9 +25,13 @@ declare(strict_types=1);
  * ── The node shape ──────────────────────────────────────────────────────────
  * Per topic file data/research/{topic}.json:
  *   · one group node, id "research:{topic}", parented to the page the topic is
- *     named after ({topic}.json → {topic-with-slashes}.php). If that page is
- *     not on the map the whole topic is skipped and said so in the log, rather
- *     than MapTree dropping each claim one at a time.
+ *     named after. Which page that is is decided by asking every page on the
+ *     map for its own topic (lib.php's topicForPagePath) and keeping the
+ *     answers — never by turning the topic's "-" back into "/", which cannot
+ *     be done: "demo-report" reads as both demo/report.php and
+ *     demo-report.php, and "demo-rnd-report" has four readings. If no page
+ *     claims the topic the whole topic is skipped and said so in the log,
+ *     rather than MapTree dropping each claim one at a time.
  *   · one node per claim, id "claim:{topic}:{id}", parented to the group — or
  *     to a sibling claim when the claim names a `parent`, which MapTree
  *     supports in any order.
@@ -43,6 +47,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/../research/lib.php';
 
 use Papyr\Core\Context;
+use function Papyr\Site\Research\pagesByTopic;
 use function Papyr\Site\Research\read;
 use function Papyr\Site\Research\topics;
 
@@ -50,7 +55,11 @@ if (!isset($p) || !$p instanceof Context) { return; }
 
 $p->provide('map.nodes', static function (Context $ctx): array {
     $admin = $ctx->isAdmin();
-    $pages = array_keys($ctx->tree['pages'] ?? []);
+    /* Asked of the pages, once, before any topic is read: every page on the map
+       says which topic it is about, using the same rule the report band uses to
+       find its own file. So a page in a folder, a page with "-" in its name, and
+       a page with both all resolve — and none of it is a guess. */
+    $byTopic = pagesByTopic(array_keys($ctx->tree['pages'] ?? []));
     $nodes = [];
 
     foreach (topics() as $topic) {
@@ -58,16 +67,11 @@ $p->provide('map.nodes', static function (Context $ctx): array {
         if ($data === null) {
             continue;
         }
-        /* a topic file is named after its page: "docs-decay" → "docs/decay.php".
-           Only the last "-" group is a file name, so a flat "report" topic
-           becomes "report.php". */
-        $page = str_replace('-', '/', $topic) . '.php';
-        if (!in_array($page, $pages, true)) {
-            $page = $topic . '.php';
-        }
-        if (!in_array($page, $pages, true)) {
-            \error_log("[PapyrCMS] research-map: topic '{$topic}' skipped — neither "
-                . str_replace('-', '/', $topic) . '.php nor ' . $topic . '.php is on the map.');
+        $page = $byTopic[$topic] ?? '';
+        if ($page === '') {
+            \error_log("[PapyrCMS] research-map: topic '{$topic}' skipped — no page on the map "
+                . "is named after it. Name the file after a page: its path with \"/\" as \"-\" "
+                . "(demo/report.php → demo-report.json).");
             continue;
         }
 

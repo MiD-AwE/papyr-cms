@@ -24,7 +24,9 @@ require __DIR__ . '/lib.php';
 
 use Papyr\Core\MapTree;
 use function Papyr\Site\Research\read as readTopic;
+use function Papyr\Site\Research\pagesByTopic;
 use function Papyr\Site\Research\topicForPage;
+use function Papyr\Site\Research\topicForPagePath;
 use function Papyr\Site\Research\topics;
 
 $checks = 0;
@@ -105,6 +107,33 @@ check('hyphens survive', topicForPage('rnd-report') === 'rnd-report');
 check('empty key refused', topicForPage('') === '');
 check('odd key refused', topicForPage('../x') === '');
 
+/* The same question from a page path, which is what the map plugin holds.
+   Mirrors papyr_page_key(): "/" to "_", extension dropped. */
+check('path: flat page', topicForPagePath('report.php') === 'report');
+check('path: nested page', topicForPagePath('docs/decay.php') === 'docs-decay');
+check('path: leading slash tolerated', topicForPagePath('/demo/report.php') === 'demo-report');
+/* The case the old topic-to-page guess got wrong in both of its two readings:
+   "demo-rnd-report" is not demo/rnd/report.php and not demo-rnd-report.php. */
+check('path: a folder AND a hyphen in the file name',
+    topicForPagePath('demo/rnd-report.php') === 'demo-rnd-report');
+check('path: not a page', topicForPagePath('assets/style.css') === '');
+check('path: empty', topicForPagePath('') === '');
+
+echo "pages claim their own topics\n";
+$byTopic = pagesByTopic(['index.php', 'demo/report.php', 'docs/decay.php', 'assets/x.css', 'flat.php']);
+check('each page maps to its topic', $byTopic === [
+    'index'  => 'index.php',
+    'demo-report' => 'demo/report.php',
+    'docs-decay'  => 'docs/decay.php',
+    'flat'   => 'flat.php',
+], json_encode($byTopic));
+/* Two pages can spell the same topic (demo/report.php and demo-report.php).
+   First wins, so the map is stable across requests rather than depending on
+   Scanner's ordering happening to stay the same. */
+check('first page wins a tie, so the map is stable',
+    pagesByTopic(['demo/report.php', 'demo-report.php'])['demo-report'] === 'demo/report.php');
+check('non-strings and non-pages are dropped', pagesByTopic(['x.html', 'a/b.php']) === ['a-b' => 'a/b.php']);
+
 echo "the claims are legal map nodes\n";
 /* The reader's id pattern is MapTree::cleanNode()'s, so anything that renders
    as a card must also survive attach(). Asserted against the real MapTree
@@ -172,24 +201,51 @@ $collect = static function (bool $admin, array $pages) use ($ctxFor): array {
     return $out;
 };
 
-$pages  = ['example-report.php' => ['title' => 'Example report'], 'index.php' => ['title' => 'Home']];
-$asVis  = $collect(false, $pages);
-$asAdm  = $collect(true, $pages);
+/* The page list is derived from whatever topics the site actually has, not
+   hardcoded. data/research/ is site content — the README tells you to rename or
+   delete the sample — so naming a file here would make this suite fail the
+   moment someone follows that advice, which is what used to happen.
+
+   For any legal topic, "{topic}.php" is a page that claims it: the page key is
+   the topic unchanged, and topicForPage() only maps "_" to "-". */
+$flatPages = ['index.php' => ['title' => 'Home']];
+foreach ($realTopics as $t) { $flatPages[$t . '.php'] = ['title' => $t]; }
+
+$asVis  = $collect(false, $flatPages);
+$asAdm  = $collect(true, $flatPages);
 check('provider returns nodes for a page that exists', $asVis !== [], count($asVis) . ' nodes');
 check('admin gets at least one more node than a visitor', count($asAdm) > count($asVis),
     count($asAdm) . ' vs ' . count($asVis));
-check('no private claim text in the visitor batch', !str_contains(json_encode($asVis), 'embargoed')
+check('no private claim text in the visitor batch',
+    !str_contains(strtoupper(json_encode($asVis)), 'EMBARGOED')
     && !str_contains(strtolower(json_encode($asVis)), 'visible only to a signed-in admin'));
-$parents = array_column($asVis, 'parent');
-check('one node is parented to the page itself', in_array('example-report.php', $parents, true));
+$parents  = array_column($asVis, 'parent');
+$pagePath = $realTopics[0] . '.php';
+check('one node is parented to the page itself', in_array($pagePath, $parents, true), $pagePath);
 check('every other node names a parent that is in the batch',
-    count(array_diff($parents, array_merge(array_column($asVis, 'id'), ['example-report.php']))) === 0);
+    count(array_diff($parents, array_merge(array_column($asVis, 'id'), array_keys($flatPages)))) === 0);
 check('every node carries one of the four states',
     array_diff(array_unique(array_column($asVis, 'status')), ['proven', 'caution', 'disproven', 'open']) === []);
 
+/* THE REGRESSION. The plugin used to find a topic's page by turning every "-"
+   back into "/" and falling back to the flat name. That reads a topic two ways
+   and no more, so a page in a folder whose own name also has a "-" — which is
+   most report pages — resolved to neither and was skipped silently: cards on
+   the page, nothing on the map, one line in the error log.
+
+   Now every page states its own topic, so all spellings resolve and produce the
+   same batch. Asserted on the nested spelling of whatever topics exist. */
+$nestedPages = ['index.php' => ['title' => 'Home']];
+foreach ($realTopics as $t) { $nestedPages[str_replace('-', '/', $t) . '.php'] = ['title' => $t]; }
+$asNested = $collect(false, $nestedPages);
+check('the same topic resolves through its nested page spelling too',
+    count($asNested) === count($asVis), count($asNested) . ' vs ' . count($asVis) . ' nodes');
+check('…and parents those nodes at the nested path',
+    in_array(str_replace('-', '/', $realTopics[0]) . '.php', array_column($asNested, 'parent'), true));
+
 /* and the whole batch must survive MapTree unchanged in number */
-$pageNode2 = ['id' => 'example-report.php', 'text' => 'Example report', 'kind' => 'page',
-              'path' => 'example-report.php', 'children' => []];
+$pageNode2 = ['id' => $pagePath, 'text' => 'Report', 'kind' => 'page',
+              'path' => $pagePath, 'children' => []];
 $root2 = ['id' => '/', 'text' => 'Site', 'kind' => 'root', 'path' => '', 'children' => [$pageNode2]];
 $attached = $flatten(MapTree::attach($root2, $asAdm, true));
 check('every provider node attaches to the map', count($attached) === count($asAdm) + 2,
