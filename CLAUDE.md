@@ -205,7 +205,9 @@ lists more than one entry.
 
 ### Tests
 `php _papyr/tests/<name>-test.php` for panel, plugins, themes, templates, sections, starters, deny, comments, pages, hsl, addpage, mapcard. `deny` and `comments` run XAMPP's Apache unprivileged (`startApache()`); `hsl`, `addpage` and `mapcard` need headless Chromium (mapcard with SwiftShader WebGL). Each prints SKIP and exits 0 when its tool is missing.
-Site-owned: `php _plugins/research/test.php` covers the research reader's admin/visitor split and that its claims are legal `MapTree` nodes.
+Site-owned, and the engine tests do **not** cover these (they build scratch sites with invented starters and never read `_templates/`):
+- `php _templates/test.php` — renders all 8 real starters through the real `Starters`/`PageWriter` in a throw-away copy of the site, twice each (title only; then every field carrying PHP/script/quote-breaking payloads). Asserts: page starts with `<?php`; no field adds PHP or a `papyr_plugin()` call (counted inside real `<?php … ?>` blocks, since the payload also appears as inert text); every band resolves to a section that exists; each starter calls exactly its expected plugins, `function_exists`-guarded; exactly one `<main>` per page, and none when a live `mindmap` band supplies it. Plus kit-wide: every section is in `list.html.twig`'s `known` list and has its `.css`, no `100vw`, no CDN. Add a case when you add a starter.
+- `php _plugins/research/test.php` — the research reader's admin/visitor split and that its claims are legal `MapTree` nodes.
 
 ### `_papyr/core/AdminAuth.php`
 - `AdminAuth::verify(string $submitted): bool` — the one converged check both `login.php` and (indirectly, via session) every gated endpoint rely on

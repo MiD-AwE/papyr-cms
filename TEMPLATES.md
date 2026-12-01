@@ -605,7 +605,24 @@ nav and theme panel appear; moving the theme sliders recolours your page
 (proof you used tokens); it reads well at phone width. (The PHP built-in
 server ignores `.htaccess`; that is fine for local checks.)
 
-**5. Run the engine tests that cover your area:**
+**5. Run the tests that cover your area.** Start with the site's own, because
+it is the only one that renders *these* starters:
+
+```sh
+php _templates/test.php                 # after ANY section or starter work
+php _plugins/research/test.php          # after touching the research reader
+```
+
+`_templates/test.php` builds a throw-away copy of the site, then renders all
+eight starters through the real `Starters` and `PageWriter` — twice each, once
+with only `title` and once with every field holding PHP, script and
+quote-breaking payloads. It asserts the page starts with `<?php`, that no field
+can add PHP or a `papyr_plugin()` call, that every band resolves to a section
+that exists, that each starter calls exactly the plugins it should, and that a
+page has exactly one `<main>` (none when a live map band supplies it). It never
+writes to the live site. Add a case to it when you add a starter.
+
+Then the engine tests for what you touched:
 
 ```sh
 php _papyr/tests/sections-test.php      # after any section work
@@ -614,8 +631,10 @@ php _papyr/tests/templates-test.php     # after touching _templates/ resolution
 php _papyr/tests/addpage-test.php       # after any starter work
 php _papyr/tests/plugins-test.php       # after any plugin work
 php _papyr/tests/deny-test.php          # after adding a folder that must not be served
-php _plugins/research/test.php          # after touching the research reader
 ```
+
+Those build scratch sites with invented starters, so they prove the *engine*
+works and never look at `_templates/`. Both halves matter.
 
 On a machine where you run as root, the three "unwritable folder" checks in
 `starters-test` fail because root can write anywhere; that is not caused by

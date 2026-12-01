@@ -282,23 +282,39 @@ things in it changed:
 
 ## 12. Acceptance checks
 
-Run from the site root; all were green on `agent/mid-9-templates`.
+Run from the site root; all green on `agent/mid-9-templates`.
 
 ```sh
-php _papyr/tests/sections-test.php     # 26 checks
-php _papyr/tests/starters-test.php     # 64 checks
-php _papyr/tests/addpage-test.php      # 23 checks
-php _papyr/tests/templates-test.php    # 10 checks
-php _papyr/tests/plugins-test.php      # 67 checks
-php _papyr/tests/deny-test.php         # 23 checks
-php _plugins/research/test.php         # 43 checks — the admin/visitor split, and
-                                       #   the boot provider against the real data/research/
+php _templates/test.php                # 240 checks — the 8 real starters, rendered
+php _plugins/research/test.php         #  43 checks — admin/visitor split; the boot
+                                       #    provider against the real data/research/
+php _papyr/tests/sections-test.php     #  26 checks
+php _papyr/tests/starters-test.php     #  64 checks
+php _papyr/tests/addpage-test.php      #  23 checks
+php _papyr/tests/templates-test.php    #  10 checks
+php _papyr/tests/plugins-test.php      #  67 checks
+php _papyr/tests/deny-test.php         #  23 checks
 ```
 
-Plus, per `TEMPLATES.md` §6: every starter rendered through the preview script twice
-(title only, then every field filled with an unsafe link and a `<?php` literal), and each
-page served over HTTP and checked for the live surfaces, the refusals and the layout at
-phone width.
+The engine tests build scratch sites with invented starters, so they prove the engine
+works and never read `_templates/`. `_templates/test.php` is the half that renders *these*
+eight — twice each, once with only `title` and once with every field carrying PHP, script
+and quote-breaking payloads — and it is where the "no PHP from a field" and "exactly one
+`<main>`" rules are enforced rather than reviewed. It was mutation-checked: removing a type
+from `list.html.twig`'s `known` list, or giving the live-map starter its own `<main>`, both
+fail it.
+
+### Not yet verified
+
+- **No page from these starters has been served over HTTP.** Doing that means creating
+  pages in the live site root, which needs Chuck's go-ahead. The request-time half
+  (`blog`, `shop`, `research` output; the click-to-load facade; phone-width layout) is
+  therefore covered by unit-level rendering and the research reader's tests, not by a
+  real request.
+- **`research-map` has never run on the live site.** It is boot-mode, and
+  `_config/sites.json` has no `"plugins"` key, so `map.php` currently carries no claim
+  nodes — confirmed by fetching it (0 `claim:` nodes, and no private text). That is the
+  correct inert state, not a fault; see §7 for the one line that turns it on.
 
 ---
 
