@@ -133,11 +133,13 @@ $pages = [
 ];
 
 $bodies = [];
+$codes  = [];
 foreach ($pages as $slug => [$title, $must]) {
     $path = "{$dir}/{$slug}.php";
     echo "{$path}\n";
     [$code, $body] = get($path);
     $bodies[$slug] = $body;
+    $codes[$slug]  = $code;
 
     check('  200', $code === 200, "HTTP {$code}");
     if ($code !== 200) { continue; }
@@ -244,31 +246,64 @@ foreach (array_keys($refs) as $rel) {
     check("  {$rel}", $code === 200, "HTTP {$code}");
 }
 
-/* ───── 3. the research → map integration, live ─────
+/* ───── 3. drafts, and the research → map integration ─────
 
-   This is the half that needed "plugins": ["research-map"] in
-   _config/sites.json. Before that line it was inert: map.php answered 200 with
-   zero claim nodes, which is the correct inert state and indistinguishable
-   from a broken one unless you count the nodes. So count them.              */
+   make-demo.php writes the eight pages as drafts; --publish writes them live.
+   That choice decides what this section can assert, so read it off the wire
+   first: the marker is an HTML comment in the body a visitor receives.
 
-echo "research claims on the 3D map\n";
+   The two states are not a matter of taste here. nav.php drops drafts from the
+   plugin context for a non-admin viewer, and research-map parents its claim
+   nodes to whichever page owns the topic — so while demo/report.php is a draft
+   it is not on a visitor's map, the topic is skipped, and the public map
+   carries no claim nodes. Correct, and *byte-identical to the plugin not being
+   installed at all*: drafting the demo fails exactly the same three checks as
+   deleting "plugins": ["research-map"] from _config/sites.json. Which is why
+   the claim-node count is only evidence of a working provider when the pages
+   are published, and why this test says which state it measured instead of
+   quietly asserting the weaker one.                                         */
+
+echo "drafts and research claims on the 3D map\n";
+$drafted = str_contains($bodies['report'] ?? '', '<!-- papyr:draft -->');
+check('demo/report.php states its publication status in its own bytes', true,
+    $drafted ? 'draft (make-demo.php default)' : 'published (--publish)');
+
 [$code, $map] = get('map.php');
 check('map.php is served', $code === 200, "HTTP {$code}");
 $nodeIds = [];
 if (preg_match_all('/claim:([a-z0-9_-]+):([A-Za-z0-9_.:\/#-]+)/', $map, $m)) {
     $nodeIds = array_unique($m[0]);
 }
-check('the boot plugin registered its provider — the map carries claim nodes',
-    $nodeIds !== [], count($nodeIds) . ' claim nodes');
-check('the topic group node is on the map too', (bool) preg_match('/research:[a-z0-9_-]+/', $map));
 
-/* The cards and the nodes come from one file through one reader, so a claim on
-   the report page must also be a node on the map. Asserted on the ids, which
-   are the only thing both renderers spell the same way. */
+/* The sidebar is built from the manifest, so it is the surface the marker is
+   for. Both directions are asserted, because "the demo is unlisted" is only
+   worth anything if the same test would notice it being listed. */
+[, $home] = get('index.php');
+$navLinks = preg_match_all('#' . preg_quote($dir, '#') . '/[a-z0-9-]+\.php#', $home);
+
+if ($drafted) {
+    check('the drafted demo is unlisted in the nav', $navLinks === 0, "{$navLinks} links");
+    check('a drafted page is still served to anyone with the URL — unlisted, not denied',
+        ($codes['report'] ?? 0) === 200, 'HTTP ' . ($codes['report'] ?? 0));
+    check('no claim nodes on a visitor\'s map while the owning page is a draft',
+        $nodeIds === [], count($nodeIds) . ' claim nodes');
+    echo "  note   the provider itself is NOT verified in this state — it fails the same\n",
+         "         three checks as an uninstalled plugin. Run:\n",
+         "           php _templates/make-demo.php --force --publish && php _templates/http-test.php\n";
+} else {
+    check('the published demo is listed in the nav', $navLinks > 0, "{$navLinks} links");
+    check('the boot plugin registered its provider — the map carries claim nodes',
+        $nodeIds !== [], count($nodeIds) . ' claim nodes');
+    check('the topic group node is on the map too', (bool) preg_match('/research:[a-z0-9_-]+/', $map));
+    check('all four states are defined on the map', str_contains($map, 'proven'));
+}
+
+/* The page half is independent of the map half and must work in both states: a
+   report page finds its claims from its own page key, not from the manifest, so
+   drafting it changes what the map shows and nothing about the page. */
 $cardIds = [];
 if (preg_match_all('/ps-st-card--[a-z]+/', $bodies['report'] ?? '', $m)) { $cardIds = $m[0]; }
 check('the report page rendered live claim cards', $cardIds !== [], count($cardIds) . ' cards');
-check('all four states are defined on the map', str_contains($map, 'proven'));
 
 /* ───── 4. the privacy claim, on the wire ─────
 

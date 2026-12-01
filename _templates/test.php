@@ -307,5 +307,67 @@ foreach (array_merge($twigs, glob("$sectionDir/*.js") ?: [],
 }
 check('no section or starter loads from a CDN', $cdn === [], implode(',', $cdn));
 
+/* ───── 5. drafts: the demo's resting state, enforced ───── */
+
+/*
+ * make-demo.php writes demo/ as drafts. http-test.php asserts whichever state
+ * it is handed, which means it cannot notice the default changing — so the
+ * default is asserted here instead, together with the mechanism it relies on.
+ *
+ * Two things have to hold for a drafted starter page to be unlisted, and
+ * neither is obvious from reading _base.html.twig: the marker has to be inside
+ * the window Scanner reads (4096 bytes — Scanner::TITLE_READ_BYTES, private,
+ * which is why PageWriter keeps its own copy of the number), and `draft` has to
+ * stay reserved so no starter field can reach it. A starter whose <head> grew
+ * past 4 KB would push the marker out of the window and publish itself.
+ */
+
+echo "drafts\n";
+
+check('`draft` is reserved, so no starter field can set or clear it',
+    in_array('draft', Starters::RESERVED, true));
+
+$draftRe = '/<!--\s*papyr:draft\s*-->/i';
+$window  = 4096;
+$d = 0;
+foreach (array_keys($expected) as $name) {
+    $s = $starters->get($name);
+    if ($s === null) { continue; }
+    $rel  = 'd' . $d++ . "-draft-$name.php";
+    $path = $writer->create($rel, $starters->vars($name, ['title' => 'Drafted']) + ['draft' => true],
+        $s['template']);
+    $src  = (string) file_get_contents($path);
+
+    check("  $name carries the marker where Scanner looks",
+        (bool) preg_match($draftRe, substr($src, 0, $window)),
+        'head is ' . strlen((string) strstr($src, '<body>', true)) . ' bytes');
+    /* The end of the chain, not the marker: Scanner is what nav.php and the
+       plugin context read, and a marker it does not pick up buys nothing. */
+    check("  …and Scanner reports it as a draft",
+        !empty($scanner->getPages('t', true)[$rel]['draft'] ?? false));
+}
+
+/* The same page without the flag must not be a draft — otherwise every check
+   above passes on a template that hardcodes the marker. */
+$live = $writer->create('d-live.php',
+    $starters->vars('release', ['title' => 'Published']) + ['draft' => false],
+    $starters->get('release')['template']);
+check('  a page written without the flag is not a draft',
+    !preg_match($draftRe, (string) file_get_contents($live))
+    && empty($scanner->getPages('t', true)['d-live.php']['draft'] ?? false));
+
+/* And the default, read off make-demo.php's own behaviour rather than its
+   source: --dry-run writes nothing and still names the state it would write. */
+$dry = (string) @shell_exec('php ' . escapeshellarg("$site/_templates/make-demo.php")
+    . ' --dry-run 2>&1');
+/* Report the "Would build …" line, not the first line of output: bootstrap.php
+   may warn about an unconfigured AI provider first, which is unrelated noise. */
+check('  make-demo.php writes drafts unless asked otherwise',
+    str_contains($dry, '(drafts)') && !str_contains($dry, '(published)'),
+    preg_match('/^Would build .*$/m', $dry, $hit) ? $hit[0] : 'no "Would build" line');
+check('  …and --publish is what overrides it',
+    str_contains((string) @shell_exec('php ' . escapeshellarg("$site/_templates/make-demo.php")
+        . ' --dry-run --publish 2>&1'), '(published)'));
+
 echo "\n$checks checks, $fails failed\n";
 exit($fails > 0 ? 1 : 0);
