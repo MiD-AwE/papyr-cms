@@ -514,7 +514,27 @@ unset($_d);
   that much to find the page title and the draft marker.
 - **New pages you write by hand start as drafts**: keep
   `<!-- papyr:draft -->` right after `<body>`. Chuck publishes from the site
-  map. A draft is hidden from the nav but still reachable by its link.
+  map.
+
+### Drafts: unlisted, not unreachable
+
+A draft is dropped from the nav sidebar, from a visitor's 3D map, and from the
+plugin context a non-admin viewer gets. It is **still served**: Apache answers
+`200` to anyone with the URL, because the marker only governs the surfaces
+Papyr builds from the manifest. Never use a draft to keep something private —
+that is what `data/research/`'s deny rule and `"visibility": "private"` are
+for, and those drop the bytes rather than hide the link.
+
+Two further consequences, both of which have already cost a debugging session:
+
+- The marker must be inside the **first 4 KB**, where `Scanner` reads. A
+  starter whose `<head>` grows past that publishes itself silently.
+  `_templates/test.php` asserts the marker lands in the window *and* that
+  `Scanner` reports it, for all eight starters.
+- A plugin that parents nodes to a page sees drafts only for an admin. So
+  drafting a report page removes its claims from the public map while leaving
+  the cards on the page — correct, and indistinguishable from a broken
+  provider. `research-map` logs the skip; `http-test.php` names the state.
 - Pages you write by hand are not `cms_managed`, so Papyr will not trash
   them. That is expected.
 - Safe engine calls, each a no-op when the engine is missing:
@@ -624,7 +644,7 @@ the demo folder is for, and it replaces the old advice to copy a preview into
 the site by hand and remember to delete it:
 
 ```sh
-php _templates/make-demo.php --force    # writes demo/ — one page per starter
+php _templates/make-demo.php --force    # writes demo/ as drafts — one per starter
 php _templates/http-test.php            # fetches each one as an anonymous visitor
 php _templates/make-demo.php --remove   # when you want it gone again
 ```
@@ -633,6 +653,26 @@ php _templates/make-demo.php --remove   # when you want it gone again
 nothing to forget. `make-demo.php` calls `Starters::vars()` then
 `PageWriter::create()` with the starter's own template — the same two calls
 Add Page makes. Add a case to its `$pages` list when you add a starter.
+
+**The pages are written as drafts**, so the demo stays out of the nav sidebar
+and off a visitor's site map. Read the warning under *Drafts* below before you
+rely on that: a draft is unlisted, not unreachable. The thing that keeps `demo/`
+off a production box is that `/demo/` is git-ignored and only this script
+creates it.
+
+One consequence is load-bearing. `nav.php` drops drafts from the plugin context
+for a non-admin viewer, and `research-map` hangs its claim nodes off the page
+that owns the topic — so while `demo/report.php` is a draft, **the public map
+has no claim nodes**, which is byte-identical to the plugin not being installed.
+So the research → map integration can only be verified published:
+
+```sh
+php _templates/make-demo.php --force --publish && php _templates/http-test.php
+```
+
+`http-test.php` asserts whichever state it finds and prints which one, with that
+command in the output when it finds drafts. `140 checks` drafted, `148`
+published; both green.
 
 Use `--remove` rather than `rm -rf demo/`. Deleting the files is only half the
 job: `Scanner` caches the page list for `scan_ttl_seconds` (300), so until it

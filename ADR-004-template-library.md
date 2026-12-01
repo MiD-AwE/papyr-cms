@@ -218,6 +218,14 @@ page writer is the `PHP_SAPI !== 'cli'` guard on its first line. One guard claus
 where that decision belongs, hence the hand-written rule — and hence this proposal, because
 the next site to grow a script in `_templates/` will not know to write one.
 
+**`make-demo.php` stays in `_templates/`**, next to the starters it builds from, on two
+layers rather than one (reviewed 2026-12-01). The guard is `make-demo.php:49` —
+`if (PHP_SAPI !== 'cli') { exit("CLI only.\n"); }`, before the first `require`, so nothing
+loads under a web request; `test.php:34` and `http-test.php:41` have the same line. The
+deny rule is the layer that does not depend on reading the file: all three answer **403**
+over HTTP, asserted in `http-test.php`. Moving the script outside the document root would
+remove the second layer and leave the first, which is the weaker of the two.
+
 ---
 
 ## 7. What Chuck has to do by hand
@@ -237,6 +245,14 @@ the next site to grow a script in `_templates/` will not know to write one.
    `_templates/http-test.php` counts the claim nodes and fails when they are absent, so
    run it after deploying.
 
+   Two places now carry the line where a clone *will* see it (authorised 2026-12-01):
+   `_papyr/config/sites.json.example`, which is the only list of which plugins exist,
+   and a new **"Boot plugins are opt-in"** section in `UPGRADING.md` with step 6 of the
+   upgrade pointing at it. An upgrade never edits a site's `sites.json`, so a release
+   that ships a boot plugin leaves it switched off — that is the part worth writing
+   down. A name with no matching folder is skipped by `Plugins::boot()` with a line in
+   the error log, so the example is harmless on a site that lacks the plugin.
+
 2. **Delete the sample data files** before publishing: `data/blog/posts/example-first-post.json`,
    `data/shop/products.json`, `data/research/demo-report.json`. They exist so the
    plugins have something to render locally; each says so in its own title. All three
@@ -245,7 +261,22 @@ the next site to grow a script in `_templates/` will not know to write one.
 3. **Under nginx**, add `data/research/` to the denied locations in `UPGRADING.md`
    alongside `_config/` and `data/comments/`, and `_plugins/` **and `_templates/`**
    alongside `_papyr/plugins/`. `.htaccess` files are Apache-only, and `_templates/`
-   now holds two CLI scripts as well as the Twig sources — one of which writes pages.
+   now holds three CLI scripts as well as the Twig sources — one of which writes pages.
+   **Still outstanding.** `UPGRADING.md`'s prose was corrected to describe the wider
+   `_templates/` rule (it still claimed twig-only), but the `nginx` block itself is two
+   added `location` lines that nobody has asked for yet, so it was left alone.
+
+4. **Nothing, to keep `demo/` off production** — but know why. The eight demo pages are
+   written as drafts (`make-demo.php` default; `--publish` overrides), so they are
+   absent from the nav sidebar and from a visitor's site map. A draft is *unlisted, not
+   unreachable*: Apache still serves `demo/report.php` to anyone with the URL, because
+   the marker only governs the surfaces Papyr builds from the manifest. What actually
+   keeps the demo off a production box is that `/demo/` is git-ignored and only
+   `make-demo.php` creates it — it cannot arrive by deploying. `--remove` takes it away
+   and rescans, which matters because `Scanner` caches for `scan_ttl_seconds`.
+
+   The cost is in §12: while `demo/report.php` is a draft the public map has no claim
+   nodes, so the strongest HTTP check has nothing to count.
 
 ---
 
@@ -315,12 +346,18 @@ a case of a comment or a doc describing an intention rather than the behaviour:
    lines down qualified as soft. `http-test.php` now asserts the 200 and the message, so
    the doc and the wire agree.
 5. **§12 listed 8 of the 14 unit suites** and totalled 496 checks. Running all of them
-   gives **776**. The missing six (`pages`, `panel`, `comments`, `mapcard`, `themes`,
-   `hsl`) are engine suites this library does not touch, but a total that omits them is
-   not a total.
+   gave **776** then and **796** now, the difference being the draft section added to
+   `_templates/test.php`. The missing six (`pages`, `panel`, `comments`, `mapcard`,
+   `themes`, `hsl`) are engine suites this library does not touch, but a total that omits
+   them is not a total.
 6. **§7 item 1 told Chuck to add a line that is now added**, and said nothing about
    `_config/sites.json` being git-ignored — which is the part that matters for anyone
    deploying this anywhere else.
+7. **`UPGRADING.md` described the `_templates/` deny rule as twig-only.** True of the
+   rule the engine writes, false of the one this branch ships (E9), and the sentence sat
+   under *Web server permissions* where somebody would act on it. Corrected to name all
+   four extensions and to say that deleting the file gets the weaker rule back. Found
+   while adding the boot-plugin note to the same file, not by looking for it.
 
 ---
 
@@ -342,10 +379,10 @@ a case of a comment or a doc describing an intention rather than the behaviour:
 
 Run from the site root; all green on `agent/mid-9-templates`.
 
-**Unit level — no web server needed.** `776 checks, 0 failed`.
+**Unit level — no web server needed.** `796 checks, 0 failed`.
 
 ```sh
-php _templates/test.php                # 240 checks — the 8 real starters, rendered
+php _templates/test.php                # 260 checks — the 8 real starters, rendered
 php _plugins/research/test.php         #  54 checks — admin/visitor split; the boot
                                        #    provider against the real data/research/;
                                        #    topic <-> page mapping both ways
@@ -371,17 +408,42 @@ and quote-breaking payloads — and it is where the "no PHP from a field" and "e
 from `list.html.twig`'s `known` list, or giving the live-map starter its own `<main>`, both
 fail it.
 
-**Over HTTP — against the running install.** `146 checks, 0 failed`.
+Its last section is about drafts, and it is there because `http-test.php` cannot do the
+job: that test asserts whichever publication state it is handed, so it would never notice
+the default changing. So the default is pinned at the unit level — every starter rendered
+with `draft` set lands the marker inside the 4 KB window `Scanner` reads *and* comes back
+flagged from `Scanner` itself, one without it comes back unflagged, and
+`make-demo.php --dry-run` is run twice to confirm which flag means which. Mutation-checked
+by flipping that default: 1 fail, naming the state it found.
+
+**Over HTTP — against the running install.** `140 checks, 0 failed` as `make-demo.php`
+leaves things; `148 checks, 0 failed` with the demo published.
 
 ```sh
-php _templates/make-demo.php           # writes demo/ — one page per starter
-php _templates/http-test.php           # 146 checks — fetches each one as a visitor
+php _templates/make-demo.php           # writes demo/ — one page per starter, as drafts
+php _templates/http-test.php           # 140 checks — fetches each one as a visitor
+
+php _templates/make-demo.php --force --publish   # and the stronger pass:
+php _templates/http-test.php           # 148 checks — adds the live map integration
 ```
+
+The two runs are not interchangeable, and this is the one trade in the library worth
+reading twice. `nav.php` drops drafts from the plugin context for a non-admin viewer, and
+`research-map` parents its claim nodes to whichever page owns the topic — so while
+`demo/report.php` is a draft it is not on a visitor's map, the topic is skipped, and the
+public map carries **no claim nodes**. That is the correct privacy behaviour and it is
+byte-identical to the plugin not being installed: drafting the demo fails exactly the same
+three checks as deleting `"plugins": ["research-map"]` from `_config/sites.json`. So the
+claim-node count is only evidence of a working provider in the published state.
+`http-test.php` branches on the marker in the bytes it fetched, asserts the state it
+found, and prints which one — including a note that the provider is unverified in the
+drafted state, with the command to verify it.
 
 `demo/` is git-ignored: generated output, rebuilt from `make-demo.php` in a second, and
 not something to carry 200 KB of in a diff. `make-demo.php` calls
 `Starters::vars()` then `PageWriter::create()` with the starter's own template — the same
-two calls `_papyr/api/pages.php` makes, in the same order.
+two calls `_papyr/api/pages.php` makes, in the same order, with `draft` supplied by the
+script because it is one of `Starters::RESERVED` and no field can reach it.
 
 What the HTTP pass covers that no unit test could:
 
@@ -392,7 +454,11 @@ What the HTTP pass covers that no unit test could:
   mechanism and had to be accepted as equally correct
 - **a boot plugin listed in `_config/sites.json` actually boots** — asserted by counting
   `claim:` nodes in `map.php`, because zero nodes is also what a *broken* provider looks
-  like
+  like (published runs only; see above)
+- **what the draft marker is and is not** — a drafted page is absent from the nav and
+  carries no map nodes, and is still answered `200` to anyone with the URL. Both
+  directions are asserted, because "the demo is unlisted" is worth nothing if the same
+  test would not notice it being listed
 - **what an anonymous visitor receives**, which is the only audience the privacy claims
   are about and the one a CLI test cannot impersonate: `EMBARGOED` appears in neither the
   report page nor the map, no `ps-st-private` badge is emitted, and every
@@ -406,6 +472,10 @@ Mutation-checked, four ways, each reverted afterwards: removing `"plugins":
 breaking nested-path topic resolution in `lib.php` (5 fail).
 
 ### Still not verified
+
+- **The research → map provider, in the state the library ships in.** The drafted demo
+  is the resting state and it cannot see the provider work; only the `--publish` run
+  can. Both were run and both are green, but a single command does not cover both.
 
 - **The Add Page form itself.** `make-demo.php` drives the same renderer and writer
   `pages.php` drives, but not the HTTP form in front of them, nor its admin + CSRF +
