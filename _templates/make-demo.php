@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 /*
  * Build the demo folder: one real page per starter in the library (ADR-004).
- * Run:  php _templates/make-demo.php [--dir=demo] [--force] [--dry-run]
+ * Run:  php _templates/make-demo.php [--dir=demo] [--force] [--dry-run] [--publish]
  *
  * ── Why this exists ─────────────────────────────────────────────────────────
  * Everything else in the library is checked without a web server:
@@ -44,6 +44,28 @@ declare(strict_types=1);
  * - Never overwrites or deletes content in data/. The sample files below are
  *   written only when absent, so your own posts, products and claims are safe,
  *   and --remove leaves them where they are.
+ *
+ * ── Drafts, and what a draft is not ─────────────────────────────────────────
+ * Every page is written as a draft: `draft` is one of Starters::RESERVED, and
+ * starters/_base.html.twig turns it into <!-- papyr:draft --> immediately after
+ * <body>, where Scanner reads it. So the demo stays out of the nav sidebar and
+ * out of a visitor's site map, and a signed-in admin sees all eight marked as
+ * drafts. --publish writes them live instead.
+ *
+ * A draft is *unlisted, not unreachable*. Apache serves demo/report.php to
+ * anyone with the URL either way; the marker only keeps the page off the
+ * surfaces Papyr builds from the manifest. The thing that keeps demo/ off a
+ * production box is that /demo/ is git-ignored and only this script creates it
+ * — see ADR-004 §7.
+ *
+ * One consequence is load-bearing and is why --publish exists at all: nav.php
+ * drops drafts from the plugin context for a non-admin viewer, and
+ * _plugins/research-map parents its claim nodes to the page that owns the
+ * topic. A drafted demo/report.php is therefore not on the visitor's map, so
+ * the topic is skipped and the public map carries no claim nodes. That is the
+ * correct privacy behaviour, and it also means the strongest check in
+ * http-test.php only has something to count when the pages are published.
+ * http-test.php asserts whichever state it finds, and says which.
  */
 
 if (PHP_SAPI !== 'cli') { exit("CLI only.\n"); }
@@ -51,7 +73,7 @@ if (PHP_SAPI !== 'cli') { exit("CLI only.\n"); }
 $siteDir = dirname(__DIR__);
 $engine  = $siteDir . "/_papyr";
 
-$opts = ['dir' => 'demo', 'force' => false, 'dry' => false, 'remove' => false];
+$opts = ['dir' => 'demo', 'force' => false, 'dry' => false, 'remove' => false, 'publish' => false];
 foreach (array_slice($argv, 1) as $arg) {
     if (str_starts_with($arg, '--dir=')) {
         $opts['dir'] = trim(substr($arg, 6), '/');
@@ -61,9 +83,11 @@ foreach (array_slice($argv, 1) as $arg) {
         $opts['dry'] = true;
     } elseif ($arg === '--remove') {
         $opts['remove'] = true;
+    } elseif ($arg === '--publish') {
+        $opts['publish'] = true;
     } else {
         exit("Unknown option: {$arg}\n"
-            . "Usage: php _templates/make-demo.php [--dir=demo] [--force|--remove] [--dry-run]\n");
+            . "Usage: php _templates/make-demo.php [--dir=demo] [--force|--remove] [--dry-run] [--publish]\n");
     }
 }
 /* pages.php's own folder rule, so a name this script accepts is also a name the
@@ -275,7 +299,8 @@ if ($opts['remove']) {
     exit($errs > 0 ? 1 : 0);
 }
 
-echo ($opts['dry'] ? 'Would build ' : 'Building '), count($pages), " pages in {$dir}/ of ", $siteRoot, "\n\n";
+echo ($opts['dry'] ? 'Would build ' : 'Building '), count($pages), " pages in {$dir}/ of ", $siteRoot,
+     $opts['publish'] ? " (published)\n\n" : " (drafts)\n\n";
 
 foreach ($pages as $spec) {
     $path = $dir . '/' . $spec['slug'] . '.php';
@@ -306,7 +331,9 @@ foreach ($pages as $spec) {
         continue;
     }
     try {
-        $vars = $starters->vars($spec['layout'], $spec['fields']) + ['draft' => false];
+        /* `draft` is reserved, so it cannot come from a field: it is set here and
+           _base.html.twig writes the marker. Drafted unless --publish. */
+        $vars = $starters->vars($spec['layout'], $spec['fields']) + ['draft' => !$opts['publish']];
         $writer->create($path, $vars, $starter['template']);
         echo "  write  {$path}  ({$spec['layout']})\n";
         $made++;
@@ -337,6 +364,11 @@ if (!$opts['dry'] && $made > 0) {
 
 echo "\n{$made} written, {$kept} kept, {$errs} failed\n";
 if ($errs === 0 && !$opts['dry']) {
+    echo $opts['publish']
+        ? "Published: the eight pages are in the nav, and the claims are on the public map.\n"
+        : "Drafts: unlisted in the nav and off a visitor's map, but still served to anyone\n"
+        . "with the URL. The public map carries no claim nodes while report.php is a draft\n"
+        . "(--publish to change that). /demo/ is git-ignored either way.\n";
     echo "Next: php _templates/http-test.php\n";
 }
 exit($errs > 0 ? 1 : 0);
