@@ -1,0 +1,15 @@
+{
+    "label": "Release",
+    "description": "A single release: cover art, a short summary, notes and one listen/buy link.",
+    "fields": [
+        { "name": "title", "label": "Release title", "type": "text", "required": true },
+        { "name": "meta_description", "label": "Meta description", "type": "textarea" },
+        { "name": "kicker", "label": "Kicker", "type": "text", "help": "Small line above the title, e.g. the artist name." },
+        { "name": "cover_image", "label": "Cover image", "type": "url", "help": "Site-relative (assets/img/…) or a full URL." },
+        { "name": "cover_alt", "label": "Cover description", "type": "text" },
+        { "name": "summary", "label": "Summary", "type": "textarea" },
+        { "name": "body_content", "label": "Notes", "type": "html", "help": "HTML. Written into the page as-is." },
+        { "name": "link_label", "label": "Button label", "type": "text", "default": "Listen" },
+        { "name": "link_href", "label": "Button link", "type": "url" }
+    ]
+}

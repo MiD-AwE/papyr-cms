@@ -1,0 +1,47 @@
+{#- Starter: mindmap (site-owned). Built from sections; no style block of its
+    own — sections/list.html.twig writes their CSS.
+
+    ── Why there is no <main> here ─────────────────────────────────────────────
+    papyr_plugin('site-map') prints its stage as a <main id="psm-stage">, and a
+    document may hold only one <main>. So this starter must not open one of its
+    own: the plugin supplies the page's <main>, and the bands around it are
+    plain sections. This is the one starter in the library built that way —
+    every other one wraps its sections in <main class="ps-page">. Adding a
+    `mindmap` band with `live: true` to any of those would give the page two
+    <main> elements; use the band's default card mode there instead.
+
+    The plugin sizes its canvas from its container (stage.clientWidth), so it
+    embeds correctly once sections/mindmap.css un-fixes #psm-stage. That CSS is
+    emitted after the plugin's own, because list.html.twig writes the sections'
+    style element last.
+
+    The `mindmap` band is unconditional and `live` is a literal `true`: both are
+    required because PageWriter compares the "<?" count in the written page
+    against this template rendered with every field empty. -#}
+{% extends 'starters/_base.html.twig' %}
+{% block content %}
+{%- set sections = [
+  {
+    type: 'banner',
+    pad: 'tight',
+    tone: 'ink',
+    label: 'map',
+    text: intro|default('') ?: 'Every page on this site, as a graph.',
+    link: {label: 'Full screen', href: 'map.php'},
+  },
+  {
+    type: 'mindmap',
+    live: true,
+    height: 'tall',
+    pad: 'tight',
+    width: 'full',
+  },
+  {
+    type: 'banner',
+    pad: 'tight',
+    tone: 'ink',
+    text: note|default('') ?: 'Drag to orbit · scroll to zoom · click a node to inspect it · double-click to open the page.',
+  },
+] -%}
+{% include 'sections/list.html.twig' with {sections: sections, root: root} only %}
+{% endblock %}

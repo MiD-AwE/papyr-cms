@@ -1,0 +1,41 @@
+{#- Starter: shop (site-owned). Built from sections; no style block of its own
+    — sections/list.html.twig writes their CSS.
+
+    ── Why link-out and not an embedded checkout (ADR-004 Q5) ──────────────────
+    Gumroad's overlay checkout is a script loaded from their CDN, and
+    TEMPLATES.md rule 10 forbids new CDN dependencies outright. This was the
+    one place the ticket's wish list collided with an existing rule, so it was
+    put to Chuck rather than decided here; the answer was the link-out grid.
+    It is also the honest version: every tax, shipping, inventory and payment
+    concern stays on the storefront's own domain, and this page stays a static
+    file that cannot leak a cart.
+
+    The grid is a `feed` band because a product list grows: the `shop` plugin
+    reads data/shop/products.json at request time, so adding a T-shirt is
+    editing one JSON file. The band is unconditional and its `plugin:` key is
+    a literal, both required by PageWriter's "<?"-count check. -#}
+{% extends 'starters/_base.html.twig' %}
+{% block content %}
+{%- set sections = [
+  {
+    type: 'hero',
+    pad: 'tight',
+    kicker: kicker|default(''),
+    headline: title,
+    lede: intro|default('') ?: 'Things you can own.',
+  },
+  {
+    type: 'feed',
+    plugin: 'shop',
+    width: 'wide',
+  },
+  {
+    type: 'banner',
+    pad: 'tight',
+    text: note|default('') ?: 'Checkout, shipping and returns are handled by the storefront each item links to.',
+  },
+] -%}
+<main class="ps-page">
+{% include 'sections/list.html.twig' with {sections: sections, root: root} only %}
+</main>
+{% endblock %}

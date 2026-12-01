@@ -1,0 +1,20 @@
+{
+    "label": "Showcase (animated)",
+    "description": "The one starter that loads WebGL: a Vanta background behind the opening band, then scroll-revealed bands below it. Three.js is ~615 KB, so this is opt-in and capped at one animated band per page — use “Landing” when you do not need the motion.",
+    "fields": [
+        { "name": "title", "label": "Page title", "type": "text", "required": true },
+        { "name": "meta_description", "label": "Meta description", "type": "textarea" },
+        { "name": "kicker", "label": "Kicker", "type": "text", "help": "Small line above the headline." },
+        { "name": "headline", "label": "Headline", "type": "textarea", "help": "One line per row; the last row is shown in the accent colour." },
+        { "name": "lede", "label": "Lede", "type": "textarea" },
+        { "name": "effect", "label": "Background effect", "type": "text", "default": "waves", "help": "One of: birds, cells, clouds, clouds2, dots, fog, globe, halo, net, rings, waves. Anything else falls back to waves. (topology and trunk need p5.js, which is not vendored here.)" },
+        { "name": "feature_title", "label": "Feature heading", "type": "text" },
+        { "name": "feature_text", "label": "Feature text", "type": "textarea" },
+        { "name": "feature_image", "label": "Feature image", "type": "url", "help": "Site-relative (assets/img/…) or a full URL." },
+        { "name": "feature_image_alt", "label": "Feature image description", "type": "text" },
+        { "name": "body_content", "label": "Longer copy", "type": "html", "help": "HTML. Written into the page as-is." },
+        { "name": "cta_title", "label": "Call to action heading", "type": "text" },
+        { "name": "cta_label", "label": "Button label", "type": "text" },
+        { "name": "cta_href", "label": "Button link", "type": "url" }
+    ]
+}

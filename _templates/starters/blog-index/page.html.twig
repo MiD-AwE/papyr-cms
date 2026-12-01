@@ -1,0 +1,38 @@
+{#- Starter: blog-index (site-owned). Built from sections; no style block of
+    its own — sections/list.html.twig writes their CSS.
+
+    ── Why the blog is a plugin and not a starter ──────────────────────────────
+    A starter's Twig runs ONCE, when Add Page writes the file, and
+    starter.json fields are flat scalars with no repeating groups. A blog index
+    built as a starter would therefore freeze the post list at the moment the
+    page was created, and a "list of posts" field cannot exist at all. The feed
+    has to read its data at request time, which is what the `blog` plugin in
+    _plugins/ does (ADR-004 §3).
+
+    The `feed` band is unconditional and its `plugin:` key is a literal — both
+    required, because PageWriter compares the "<?" count in the written page
+    against this template rendered with every field empty.
+
+    The band renders the feed, or one post when the URL carries ?p=slug. The
+    page's own title and intro are hidden by the plugin on a post view so the
+    post's title is the only heading. -#}
+{% extends 'starters/_base.html.twig' %}
+{% block content %}
+{%- set sections = [
+  {
+    type: 'hero',
+    pad: 'tight',
+    kicker: kicker|default(''),
+    headline: title,
+    lede: intro|default('') ?: 'Notes as they are written.',
+  },
+  {
+    type: 'feed',
+    plugin: 'blog',
+    width: 'content',
+  },
+] -%}
+<main class="ps-page">
+{% include 'sections/list.html.twig' with {sections: sections, root: root} only %}
+</main>
+{% endblock %}

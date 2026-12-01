@@ -1,0 +1,10 @@
+{
+    "label": "3D mind map page",
+    "description": "A page whose body is the live 3D site map (the site-map plugin), with a line of copy above it. Use it for a second, framed entry point to the map — map.php stays the full-screen one.",
+    "fields": [
+        { "name": "title", "label": "Page title", "type": "text", "required": true },
+        { "name": "meta_description", "label": "Meta description", "type": "textarea" },
+        { "name": "intro", "label": "Intro line", "type": "textarea", "help": "One or two sentences above the map." },
+        { "name": "note", "label": "Caption under the map", "type": "text", "default": "Drag to orbit · scroll to zoom · click a node to inspect it · double-click to open the page." }
+    ]
+}
