@@ -1,0 +1,21 @@
+{#
+  Section: quote — one pull quote, optionally attributed (site-owned).
+  s: { text, cite?, role?, image?: {src, alt} }
+  Modifiers: tone, width (defaults to prose), pad, align, overlap.
+#}
+{% import 'sections/_macros.html.twig' as m %}
+<section class="ps-quote">
+  <div class="ps-in">
+    <blockquote class="ps-quote-inner">
+      <p class="ps-quote-text">{{ s.text|default('') }}</p>
+{% if s.cite|default('') %}
+      <footer class="ps-quote-by">
+{% if s.image.src|default('') %}
+        <img class="ps-quote-face" src="{{ m.href(s.image.src, root) }}" alt="{{ s.image.alt|default('') }}" loading="lazy" decoding="async" width="48" height="48" />
+{% endif %}
+        <cite>{{ s.cite }}{% if s.role|default('') %}<span>{{ s.role }}</span>{% endif %}</cite>
+      </footer>
+{% endif %}
+    </blockquote>
+  </div>
+</section>

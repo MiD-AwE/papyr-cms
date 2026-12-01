@@ -1,0 +1,37 @@
+{#
+  Section: steps — a numbered sequence: a method, a pipeline, a roadmap
+  (site-owned). `layout: 'row'` reads as a process; `layout: 'column'` reads as
+  a timeline down the page.
+
+  s: { eyebrow?, title?, text?, layout? ('row'|'column'),
+       items: [{title, text?, label? (overrides the number)}] }
+  Modifiers: tone, width, pad, align, overlap.
+#}
+{% set items = s.items|default([])|filter(it => it.title|default('')) %}
+{% set layout = s.layout|default('row') == 'column' ? 'column' : 'row' %}
+<section class="ps-steps">
+  <div class="ps-in">
+{% if s.eyebrow|default('') %}
+    <p class="ps-eyebrow">{{ s.eyebrow }}</p>
+{% endif %}
+{% if s.title|default('') %}
+    <h2 class="ps-h2">{{ s.title }}</h2>
+{% endif %}
+{% if s.text|default('') %}
+    <p class="ps-sub">{{ s.text }}</p>
+{% endif %}
+{% if items is not empty %}
+    <ol class="ps-steps-list ps-steps-list--{{ layout }}">
+{% for item in items %}
+      <li class="ps-step">
+        <span class="ps-step-n" aria-hidden="true">{{ item.label|default('') ?: loop.index }}</span>
+        <h3 class="ps-step-t">{{ item.title }}</h3>
+{% if item.text|default('') %}
+        <p class="ps-step-x">{{ item.text }}</p>
+{% endif %}
+      </li>
+{% endfor %}
+    </ol>
+{% endif %}
+  </div>
+</section>

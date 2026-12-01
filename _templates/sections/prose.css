@@ -1,0 +1,22 @@
+/* section: prose */
+.ps-prose-lede { font-family: var(--ps-display); font-size: clamp(1.1rem, 2vw, 1.3rem); line-height: 1.5; color: var(--ps-on); margin: 0 0 1.4rem; }
+.ps-prose-body { font-family: var(--ps-display); font-size: 1.04rem; line-height: 1.78; color: var(--ps-on-dim); }
+.ps-prose-body--2 { columns: 2 20rem; column-gap: clamp(1.75rem, 4vw, 3rem); }
+.ps-prose-body > :first-child { margin-top: 0; }
+.ps-prose-body > :last-child { margin-bottom: 0; }
+.ps-prose-body p { margin: 0 0 1.15rem; }
+.ps-prose-body h2, .ps-prose-body h3, .ps-prose-body h4 { font-family: var(--ps-display); color: var(--ps-on); line-height: 1.2; margin: 2rem 0 .7rem; break-after: avoid; }
+.ps-prose-body h2 { font-size: 1.5rem; }
+.ps-prose-body h3 { font-size: 1.22rem; }
+.ps-prose-body h4 { font-size: 1.05rem; text-transform: uppercase; letter-spacing: .08em; color: var(--ps-on-accent); }
+.ps-prose-body a { color: var(--ps-on-accent); }
+.ps-prose-body ul, .ps-prose-body ol { margin: 0 0 1.15rem; padding-left: 1.3rem; }
+.ps-prose-body li { margin: 0 0 .4rem; }
+.ps-prose-body blockquote { margin: 1.5rem 0; padding-left: 1.1rem; border-left: 3px solid var(--ps-on-accent); color: var(--ps-on); font-style: italic; }
+.ps-prose-body code { font-family: var(--ps-mono); font-size: .9em; background: var(--ps-on-card); border: 1px solid var(--ps-on-line); border-radius: 4px; padding: .1em .35em; }
+.ps-prose-body pre { font-family: var(--ps-mono); font-size: .86rem; line-height: 1.6; background: var(--ps-on-card); border: 1px solid var(--ps-on-line); border-radius: 8px; padding: 1rem 1.1rem; overflow-x: auto; break-inside: avoid; }
+.ps-prose-body pre code { background: none; border: 0; padding: 0; }
+.ps-prose-body img { max-width: 100%; height: auto; border-radius: 8px; }
+.ps-prose-body hr { border: 0; border-top: 1px solid var(--ps-on-line); margin: 2rem 0; }
+.ps-prose-body table { width: 100%; border-collapse: collapse; font-size: .92rem; margin: 0 0 1.15rem; }
+.ps-prose-body th, .ps-prose-body td { text-align: left; padding: .5rem .7rem; border-bottom: 1px solid var(--ps-on-line); }

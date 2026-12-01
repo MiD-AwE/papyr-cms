@@ -1,0 +1,98 @@
+{#
+  Embed helpers for the media-bearing sections (site-owned). Generation time only.
+
+  The rule this file exists to enforce: an author never pastes an <iframe>.
+  `m.href()` guards URL *schemes* but not *hosts*, and PageWriter strips "<?"
+  but not "<iframe>", so a free-text embed field is arbitrary third-party HTML
+  on your page. Here the author supplies a provider name and an id, both
+  validated against a fixed allowlist, and the iframe URL is built by this
+  macro — so the only hosts that can ever appear are the ones written below.
+
+  Second rule: nothing third-party loads until the visitor clicks. A YouTube
+  iframe pulls well over a megabyte before anyone presses play; the facade
+  below is local markup with a poster image you host, and media.js swaps in the
+  real iframe on click. With JS off, the facade is a plain link to the provider.
+
+  Providers (ADR-004, Q4): youtube, soundcloud.
+    youtube     id = the 11-character video id (dQw4w9WgXcQ)
+    soundcloud  id = the numeric track id (1234567890), or the permalink path
+                 "artist/track-name" as it appears after soundcloud.com/
+
+  To add a provider later: add its branch to src() and valid(), add its name to
+  PROVIDERS, and say so in TEMPLATES.md §4.5. Nothing else needs to change.
+#}
+
+{#- valid(provider, id) — '1' when the pair is usable, '' otherwise -#}
+{% macro valid(provider, id) -%}
+  {%- set p = provider|default('')|trim|lower -%}
+  {%- set v = id|default('')|trim -%}
+  {%- if p == 'youtube' and v matches '{^[A-Za-z0-9_-]{11}$}' -%}1
+  {%- elseif p == 'soundcloud' and (v matches '{^[0-9]{3,15}$}' or v matches '{^[a-z0-9][a-z0-9_-]{1,60}/[a-z0-9][a-z0-9_-]{1,80}$}') -%}1
+  {%- endif -%}
+{%- endmacro %}
+
+{#- src(provider, id) — the player URL to load on click. Autoplay is on because
+    the click *was* the play action. -#}
+{% macro src(provider, id) -%}
+  {%- set p = provider|default('')|trim|lower -%}
+  {%- set v = id|default('')|trim -%}
+  {%- if p == 'youtube' -%}
+    https://www.youtube-nocookie.com/embed/{{ v }}?autoplay=1&rel=0
+  {%- elseif p == 'soundcloud' -%}
+    {%- if v matches '{^[0-9]+$}' -%}
+      https://w.soundcloud.com/player/?url=https%3A//api.soundcloud.com/tracks/{{ v }}&auto_play=true&color=%232bb8d6
+    {%- else -%}
+      https://w.soundcloud.com/player/?url=https%3A//soundcloud.com/{{ v }}&auto_play=true&color=%232bb8d6
+    {%- endif -%}
+  {%- endif -%}
+{%- endmacro %}
+
+{#- watch(provider, id) — where the no-JS fallback link points -#}
+{% macro watch(provider, id) -%}
+  {%- set p = provider|default('')|trim|lower -%}
+  {%- set v = id|default('')|trim -%}
+  {%- if p == 'youtube' -%}https://www.youtube.com/watch?v={{ v }}
+  {%- elseif p == 'soundcloud' -%}
+    {%- if v matches '{^[0-9]+$}' -%}https://api.soundcloud.com/tracks/{{ v }}
+    {%- else -%}https://soundcloud.com/{{ v }}
+    {%- endif -%}
+  {%- endif -%}
+{%- endmacro %}
+
+{#
+  facade(item, root, key) — the whole click-to-load block for one embed.
+  item: { provider, id, title?, poster?, poster_alt?, ratio? ('16x9'|'1x1'|'audio') }
+  key:  a DOM-id-safe suffix unique on the page (the section's index plus the
+        item's position), so two embeds never collide.
+#}
+{% macro facade(item, root, key) %}
+{% import 'sections/_macros.html.twig' as m %}
+{% import 'sections/_embed.html.twig' as e %}
+{%- set ok = e.valid(item.provider|default(''), item.id|default(''))|trim -%}
+{%- set prov = item.provider|default('')|trim|lower -%}
+{%- set ratio = prov == 'soundcloud' ? 'audio' : (item.ratio|default('') in ['16x9', '1x1', '4x3'] ? item.ratio : '16x9') -%}
+{% if ok %}
+<figure class="ps-embed ps-embed--{{ ratio }}" id="ps-em{{ key }}">
+  <button type="button" class="ps-embed-go" data-ps-embed="{{ e.src(item.provider, item.id)|trim }}"
+          data-ps-title="{{ item.title|default('Media') }}"
+          aria-label="Load and play: {{ item.title|default('media') }} (from {{ prov }})">
+{% if item.poster|default('') %}
+    <img class="ps-embed-poster" src="{{ m.href(item.poster, root) }}" alt="{{ item.poster_alt|default('') }}" loading="lazy" decoding="async" />
+{% endif %}
+    <span class="ps-embed-play" aria-hidden="true"></span>
+    <span class="ps-embed-meta">
+      <span class="ps-embed-t">{{ item.title|default('Media') }}</span>
+      <span class="ps-embed-p">{{ prov }} · click to load</span>
+    </span>
+  </button>
+  <noscript>
+    <a class="ps-embed-fallback" href="{{ e.watch(item.provider, item.id)|trim }}" rel="noopener noreferrer" target="_blank">Open “{{ item.title|default('this media') }}” on {{ prov }}</a>
+  </noscript>
+{% if item.caption|default('') %}
+  <figcaption>{{ item.caption }}</figcaption>
+{% endif %}
+</figure>
+{% else %}
+<p class="ps-embed-bad">Embed skipped: “{{ item.provider|default('(no provider)') }}” is not an allowed provider, or the id is not in the expected form. Allowed: youtube (11-character video id), soundcloud (numeric track id or artist/track).</p>
+{% endif %}
+{% endmacro %}

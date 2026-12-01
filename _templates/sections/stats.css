@@ -1,0 +1,9 @@
+/* section: stats */
+.ps-stats-row { margin: 0; display: grid; gap: clamp(1.1rem, 3vw, 2.25rem); grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); }
+.ps-stat { display: grid; gap: .25rem; }
+.ps-stats-row--ruled .ps-stat { padding-left: clamp(.9rem, 2vw, 1.5rem); border-left: 1px solid var(--ps-on-line); }
+.ps-stats-row--ruled .ps-stat:first-child { padding-left: 0; border-left: 0; }
+.ps-a-center .ps-stats-row--ruled .ps-stat { border-left: 0; padding-left: 0; }
+.ps-stat-fig { margin: 0; font-family: var(--ps-display); font-weight: 700; line-height: .95; font-size: clamp(2.1rem, 5.5vw, 3.2rem); letter-spacing: -.02em; color: var(--ps-on-accent); font-variant-numeric: tabular-nums; }
+.ps-stat-lab { font-family: var(--ps-display); font-weight: 700; text-transform: uppercase; letter-spacing: .09em; font-size: .78rem; color: var(--ps-on); }
+.ps-stat-note { margin: 0; font-family: var(--ps-mono); font-size: .72rem; line-height: 1.5; color: var(--ps-on-dim); }

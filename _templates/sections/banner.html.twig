@@ -1,0 +1,22 @@
+{#
+  Section: banner — one thin strip: a label, a line of text, and at most one
+  link. Use it for a status notice, a "work in progress" marker, or the spine
+  between two heavier bands (site-owned).
+
+  s: { label?, text, link?: {label, href} }
+  Modifiers: tone, width, pad, align, overlap.
+#}
+{% import 'sections/_macros.html.twig' as m %}
+<section class="ps-banner">
+  <div class="ps-in">
+    <p class="ps-banner-row">
+{% if s.label|default('') %}
+      <span class="ps-banner-label">{{ s.label }}</span>
+{% endif %}
+      <span class="ps-banner-text">{{ s.text|default('') }}</span>
+{% if s.link.label|default('') %}
+      <a class="ps-banner-link" href="{{ m.href(s.link.href|default('#'), root) }}">{{ s.link.label }} {{ m.icon('arrow', 14) }}</a>
+{% endif %}
+    </p>
+  </div>
+</section>

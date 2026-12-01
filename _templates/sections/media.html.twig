@@ -1,0 +1,39 @@
+{#
+  Section: media — text alongside one or more embedded players (site-owned).
+  Nothing third-party loads until the visitor clicks: see sections/_embed.html.twig.
+
+  s: {
+    eyebrow?, title?, text?,
+    body?    (html, written as-is — only ever from an `html` field),
+    items:   [{provider ('youtube'|'soundcloud'), id, title?, caption?,
+               poster?, poster_alt?, ratio? ('16x9'|'4x3'|'1x1')}],
+    columns? (1|2 — default 1 for a single item, 2 for several)
+  }
+  Modifiers: tone, width, pad, align, overlap (flip has no effect here).
+#}
+{% import 'sections/_embed.html.twig' as e %}
+{% set items = s.items|default([])|filter(it => it.id|default('')) %}
+{% set cols = s.columns|default(0) in [1, 2] ? s.columns : (items|length > 1 ? 2 : 1) %}
+<section class="ps-media">
+  <div class="ps-in">
+{% if s.eyebrow|default('') %}
+    <p class="ps-eyebrow">{{ s.eyebrow }}</p>
+{% endif %}
+{% if s.title|default('') %}
+    <h2 class="ps-h2">{{ s.title }}</h2>
+{% endif %}
+{% if s.text|default('') %}
+    <p class="ps-sub">{{ s.text }}</p>
+{% endif %}
+{% if items is not empty %}
+    <div class="ps-media-grid ps-media-grid--{{ cols }}">
+{% for item in items %}
+{{ e.facade(item, root, i ~ '-' ~ loop.index0) }}
+{% endfor %}
+    </div>
+{% endif %}
+{% if s.body|default('') %}
+    <div class="ps-media-body ps-measured">{{ s.body|raw }}</div>
+{% endif %}
+  </div>
+</section>

@@ -1,0 +1,25 @@
+{#
+  Section: prose — a band of body copy at a readable measure (site-owned).
+  This is the workhorse: an article body, a research abstract, a method note.
+
+  s: { eyebrow?, title?, lede?, body? (html, written as-is), columns? (1|2) }
+  `body` must only ever come from a field of type `html` — it is the one place
+  a starter may use |raw (TEMPLATES.md rule 6).
+  Modifiers: tone, width (defaults to prose), pad, align, overlap.
+#}
+<section class="ps-prose">
+  <div class="ps-in">
+{% if s.eyebrow|default('') %}
+    <p class="ps-eyebrow">{{ s.eyebrow }}</p>
+{% endif %}
+{% if s.title|default('') %}
+    <h2 class="ps-h2">{{ s.title }}</h2>
+{% endif %}
+{% if s.lede|default('') %}
+    <p class="ps-prose-lede">{{ s.lede }}</p>
+{% endif %}
+{% if s.body|default('') %}
+    <div class="ps-prose-body{{ s.columns|default(1) == 2 ? ' ps-prose-body--2' : '' }}">{{ s.body|raw }}</div>
+{% endif %}
+  </div>
+</section>

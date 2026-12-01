@@ -1,0 +1,58 @@
+{#
+  Section: table — a comparison or spec table that survives a phone
+  (site-owned). Each cell carries its column name in a data attribute, so on a
+  narrow screen the table restacks into labelled rows instead of scrolling
+  sideways into nothing.
+
+  s: { eyebrow?, title?, text?, caption?,
+       columns: [string],
+       rows: [[string]]  (a row shorter than `columns` is padded with blanks),
+       numeric? (true — right-align and tabular-figure every column but the first),
+       highlight? (1-based column to emphasise) }
+  Modifiers: tone, width, pad, align, overlap.
+#}
+{% set cols = s.columns|default([])|filter(c => c is not null) %}
+{% set rows = s.rows|default([])|filter(r => r is iterable) %}
+<section class="ps-table">
+  <div class="ps-in">
+{% if s.eyebrow|default('') %}
+    <p class="ps-eyebrow">{{ s.eyebrow }}</p>
+{% endif %}
+{% if s.title|default('') %}
+    <h2 class="ps-h2">{{ s.title }}</h2>
+{% endif %}
+{% if s.text|default('') %}
+    <p class="ps-sub">{{ s.text }}</p>
+{% endif %}
+{% if cols is not empty %}
+    <div class="ps-tb-wrap">
+      <table class="ps-tb{{ s.numeric|default(false) ? ' ps-tb--num' : '' }}">
+{% if s.caption|default('') %}
+        <caption>{{ s.caption }}</caption>
+{% endif %}
+        <thead>
+          <tr>
+{% for c in cols %}
+            <th scope="col"{{ s.highlight|default(0) == loop.index ? ' class="is-hi"' : '' }}>{{ c }}</th>
+{% endfor %}
+          </tr>
+        </thead>
+        <tbody>
+{% for r in rows %}
+          <tr>
+{% for c in cols %}
+{% set cell = r[loop.index0]|default('') %}
+{% if loop.first %}
+            <th scope="row" data-ps-col="{{ c }}">{{ cell }}</th>
+{% else %}
+            <td data-ps-col="{{ c }}"{{ s.highlight|default(0) == loop.index ? ' class="is-hi"' : '' }}>{{ cell }}</td>
+{% endif %}
+{% endfor %}
+          </tr>
+{% endfor %}
+        </tbody>
+      </table>
+    </div>
+{% endif %}
+  </div>
+</section>

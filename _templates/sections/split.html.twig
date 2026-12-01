@@ -1,0 +1,73 @@
+{#
+  Section: split — copy in one column, media in the other (site-owned).
+  The two highest-leverage keys here are `flip` (swap the columns, so a run of
+  splits alternates instead of marching) and `sticky` (the media column stays
+  put while the copy scrolls past it — pure CSS, no JS, no scroll listener).
+
+  s: {
+    eyebrow?, title?, text?, body? (html), bullets?: [string],
+    button?: {label, href}, secondary?: {label, href},
+    image?: {src, alt, width?, height?, caption?},
+    embed?: {provider, id, title?, poster?, poster_alt?, ratio?},
+    sticky? (true — the media column sticks on wide screens),
+    ratio? ('even'|'copy'|'media' — which column gets the extra room)
+  }
+  Give it an `image` or an `embed`; with neither it degrades to a one-column
+  text band rather than leaving a hole.
+  Modifiers: tone, width, pad, align, flip, overlap.
+#}
+{% import 'sections/_macros.html.twig' as m %}
+{% import 'sections/_embed.html.twig' as e %}
+{% set hasMedia = s.image.src|default('') or s.embed.id|default('') %}
+{% set ratio = s.ratio|default('even') in ['even', 'copy', 'media'] ? s.ratio|default('even') : 'even' %}
+<section class="ps-split">
+  <div class="ps-in">
+    <div class="ps-two ps-split-grid ps-split-grid--{{ ratio }}{{ hasMedia ? '' : ' ps-split-grid--solo' }}">
+      <div class="ps-split-copy">
+{% if s.eyebrow|default('') %}
+        <p class="ps-eyebrow">{{ s.eyebrow }}</p>
+{% endif %}
+{% if s.title|default('') %}
+        <h2 class="ps-h2">{{ s.title }}</h2>
+{% endif %}
+{% if s.text|default('') %}
+        <p class="ps-sub">{{ s.text }}</p>
+{% endif %}
+{% if s.bullets|default([]) is not empty %}
+        <ul class="ps-split-bullets">
+{% for b in s.bullets %}
+          <li>{{ m.icon('check', 16) }}<span>{{ b }}</span></li>
+{% endfor %}
+        </ul>
+{% endif %}
+{% if s.body|default('') %}
+        <div class="ps-split-body">{{ s.body|raw }}</div>
+{% endif %}
+{% if s.button.label|default('') or s.secondary.label|default('') %}
+        <p class="ps-split-actions">
+{% if s.button.label|default('') %}
+          <a class="ps-btn" href="{{ m.href(s.button.href|default('#'), root) }}">{{ s.button.label }} {{ m.icon('arrow', 16) }}</a>
+{% endif %}
+{% if s.secondary.label|default('') %}
+          <a class="ps-btn ps-btn--ghost" href="{{ m.href(s.secondary.href|default('#'), root) }}">{{ s.secondary.label }}</a>
+{% endif %}
+        </p>
+{% endif %}
+      </div>
+{% if hasMedia %}
+      <div class="ps-split-media{{ s.sticky|default(false) ? ' ps-split-media--sticky' : '' }}">
+{% if s.embed.id|default('') %}
+{{ e.facade(s.embed, root, 'sp' ~ i) }}
+{% else %}
+        <figure class="ps-split-fig">
+          <img src="{{ m.href(s.image.src, root) }}" alt="{{ s.image.alt|default('') }}"{% if s.image.width|default(0) %} width="{{ s.image.width }}"{% endif %}{% if s.image.height|default(0) %} height="{{ s.image.height }}"{% endif %} loading="lazy" decoding="async" />
+{% if s.image.caption|default('') %}
+          <figcaption>{{ s.image.caption }}</figcaption>
+{% endif %}
+        </figure>
+{% endif %}
+      </div>
+{% endif %}
+    </div>
+  </div>
+</section>
