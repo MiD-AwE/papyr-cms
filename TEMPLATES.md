@@ -42,8 +42,17 @@ These are not style preferences. Breaking one breaks the site or its security.
    starters and sections in `_templates/`. Change the engine only when the
    ticket explicitly says "engine change".
 2. **Never touch:** `_config/` (site config and secrets), `data/comments/`,
-   `data/invites/`, `.htaccess`, `nav.php` (the site spine; Chuck writes it by
-   hand) unless the ticket names that file.
+   `data/invites/`, `nav.php` (the site spine; Chuck writes it by hand) unless
+   the ticket names that file, or Chuck says so on the ticket in that run.
+   Rule still stands — one one-off exception has been granted so far, logged in
+   ADR-004 §7: adding `"plugins": ["research-map"]` to this site's entry. Ask;
+   do not infer a standing permission from that precedent.
+   **`.htaccess` is the exception to the exception:** a *deny* rule that makes
+   something unreachable is yours to add or widen without asking, because the
+   failure mode of getting it wrong is a 403 rather than an exposure. Loosening
+   one is not — that needs the ticket to say so. `_templates/.htaccess` was
+   widened from `.twig` to `.twig|.php|.phtml|.json` under this rule, since
+   `make-demo.php` lives there and writes pages.
 3. **`_papyr/templates/sites/*` is legacy.** Those templates are not used by
    Add Page. Do not copy from them or add to them.
 4. **A page file must begin with the bytes `<?php`.** Nothing before it, not
@@ -443,9 +452,26 @@ _plugins/{name}/
 
 A plugin that registers a provider (`map.nodes`) instead of rendering is a
 **boot** plugin, and only runs for names listed under `"plugins"` in
-`_config/sites.json`. Agents do not edit that file: build the plugin, then say
-in your hand-back note exactly which line Chuck needs to add. A plugin cannot
-do both — `Plugins::render()` returns early for anything already booted.
+`_config/sites.json`. Agents do not edit that file (rule 2): build the plugin,
+then say in your hand-back note exactly which line Chuck needs to add. A plugin
+cannot do both — `Plugins::render()` returns early for anything already booted.
+
+Two things about boot plugins that cost real time to find:
+
+- **Build it additive.** Until the line exists, the plugin does nothing — so
+  make "does nothing" a valid state rather than a broken one. `research-map` is
+  the worked example: without the line the report page still renders its claims
+  and only the map goes without them.
+- **Its inert state is indistinguishable from a bug.** `map.php` answers 200
+  with no claim nodes either way. So assert the *count*, not the status —
+  `http-test.php` fails when the node count is zero, which is the only thing
+  that tells the two apart.
+
+And if your plugin joins data to pages by name, resolve it **page → data**,
+never the reverse. A page key is its path with `/` as `_`, so the join is
+one-way by construction: `demo/report.php` → `demo-report`. Going backwards
+means guessing which `-` used to be a `/`, and `demo-rnd-report` has four
+readings. `research-map` guessed for exactly one day; see ADR-004 §4.
 
 ---
 
@@ -593,17 +619,45 @@ Expected: `source: site`, exit code 0, no `PROBLEM:` lines; in the output file
 the unsafe link became `href="#"`, the PHP became `&lt;?php`, and site-relative
 images start with `../`.
 
-**4. Look at it in a browser.** From the site root:
+**4. Serve it from the real web server and check it over HTTP.** This is what
+the demo folder is for, and it replaces the old advice to copy a preview into
+the site by hand and remember to delete it:
 
 ```sh
-php -S localhost:8080 -t .
+php _templates/make-demo.php --force    # writes demo/ — one page per starter
+php _templates/http-test.php            # fetches each one as an anonymous visitor
+php _templates/make-demo.php --remove   # when you want it gone again
 ```
 
-For a starter, copy the preview output into the matching folder of the site
-temporarily, open it, then **delete the copy** before you commit. Check: the
-nav and theme panel appear; moving the theme sliders recolours your page
-(proof you used tokens); it reads well at phone width. (The PHP built-in
-server ignores `.htaccess`; that is fine for local checks.)
+`demo/` is git-ignored generated output, so there is nothing to clean up and
+nothing to forget. `make-demo.php` calls `Starters::vars()` then
+`PageWriter::create()` with the starter's own template — the same two calls
+Add Page makes. Add a case to its `$pages` list when you add a starter.
+
+Use `--remove` rather than `rm -rf demo/`. Deleting the files is only half the
+job: `Scanner` caches the page list for `scan_ttl_seconds` (300), so until it
+rescans, `nav.php` keeps rendering links to pages that no longer exist — every
+page on the site then carries eight dead links. `--remove` rescans as part of
+removing. It leaves the sample data in `data/` alone.
+
+`http-test.php` is the only check that sees things no unit test can: whether a
+page in a sub-folder boots at all, whether `root` resolves one level up,
+whether a request-time plugin finds `data/` during a real request, whether a
+boot plugin listed in `_config/sites.json` booted, and — the one that matters
+most — **what an anonymous visitor actually receives**, which is the audience
+every privacy rule in this document is about.
+
+Do not use `php -S` for this. The built-in server ignores `.htaccess`, so every
+deny rule silently passes: `data/research/`, `_config/`, `_plugins/` code and
+the Twig sources all appear to be protected when nothing is protecting them.
+Use the real Apache at the site's configured url.
+
+**4b. Then look at it in a browser**, because the two checks above read bytes
+and cannot see pixels. Open `demo/showcase.php` and `demo/report.php`: the nav
+and theme panel appear; moving the theme sliders recolours your page (proof you
+used tokens); the Vanta background actually paints; the 3D map is legible; the
+embed facade swaps in its player on click; it reads well at phone width. None
+of that is covered by any test in this repo.
 
 **5. Run the tests that cover your area.** Start with the site's own, because
 it is the only one that renders *these* starters:
@@ -611,6 +665,7 @@ it is the only one that renders *these* starters:
 ```sh
 php _templates/test.php                 # after ANY section or starter work
 php _plugins/research/test.php          # after touching the research reader
+php _templates/http-test.php            # after anything, once demo/ is built
 ```
 
 `_templates/test.php` builds a throw-away copy of the site, then renders all

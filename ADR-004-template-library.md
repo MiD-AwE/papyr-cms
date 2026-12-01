@@ -149,7 +149,31 @@ JSON itself is fetchable.
 The map half needs one line in `_config/sites.json` (`"plugins": ["research-map"]`),
 which `TEMPLATES.md` rule 2 forbids an agent from writing. The integration was therefore
 built additive: until that line exists the report page still works and only the map goes
-without. See §7.
+without. **That line is now present on this install** (authorised 2026-11-30), `map.php`
+serves 7 claim nodes to a visitor, and the private one is absent from both surfaces.
+`_config/sites.json` is git-ignored, so the line is local — see §7.
+
+### Which page a topic belongs to
+
+One file, one page, and the join is by name. The direction that can be answered is
+**page → topic**: a page key is its path with `/` as `_` and no extension, so
+`demo/report.php` → `demo_report` → `demo-report.json`. `lib.php` owns that rule
+(`topicForPage`, `topicForPagePath`) and both plugins use it.
+
+The reverse cannot be answered, and the first version of `research-map` tried anyway: it
+turned every `-` in a topic back into `/` and fell back to the flat name. That reads a
+topic exactly two ways, so a page that is **in a folder and has a `-` in its own file
+name** matched neither and was dropped — cards on the page, nothing on the map, one line
+in the error log. `demo-rnd-report` has four readings; the guess checked two of them.
+
+That is not a hypothetical. `demo/rnd-report.php` is the obvious name for a page built
+from the `rnd-report` starter, and it was the name this demo nearly used. The flagship
+integration would have rendered nothing, in the one state that looks like a design
+choice.
+
+`research-map` now asks every page on the map for its own topic
+(`pagesByTopic()`) and keeps the answers. No guess, every spelling resolves, and the
+first page wins a tie so the graph does not depend on `Scanner`'s ordering.
 
 ---
 
@@ -182,28 +206,46 @@ is named so the trade is visible.
 | **E6** | one shared `assets/three/` | `canvas.js` reuses an existing `window.THREE` rather than loading a second copy |
 | **E7** | `Scanner::extractMeta()` captures a date and an excerpt | post metadata lives in the post's JSON |
 | **E8** | let a plugin set an HTTP status before output (`papyr_status()`), so a missing blog post is a hard 404 | soft 404: a band renders after `<head>` is already sent, so `http_response_code()` cannot take effect |
+| **E9** | `TemplateEngine.php:81` writes `_templates/.htaccess` denying `\.twig$` only. Widen it to `\.(twig\|php\|phtml\|json)$`, as `_papyr/plugins/.htaccess` already does for code | a hand-written `_templates/.htaccess` with the wider rule, plus a `.gitignore` un-ignore so it ships. The engine never overwrites an existing one, so the stronger rule sticks — but delete it and the engine writes the weaker one back |
 
 **E5 is the one that most limits how useful the starter library can be**, and it is worth
 reading §1 again with that in mind before judging the catalogue as thin.
+
+**E9 is the one with a security edge**, and it only appeared once `_templates/` held a
+script rather than only templates. `make-demo.php` writes pages. Under the engine's default
+rule that file is reachable over HTTP, and the only thing stopping a request from running a
+page writer is the `PHP_SAPI !== 'cli'` guard on its first line. One guard clause is not
+where that decision belongs, hence the hand-written rule — and hence this proposal, because
+the next site to grow a script in `_templates/` will not know to write one.
 
 ---
 
 ## 7. What Chuck has to do by hand
 
-1. **To put research claims on the site map**, add the boot plugin to this site's entry in
-   `_config/sites.json` — agents never touch that folder:
+1. ~~**To put research claims on the site map**, add the boot plugin to this site's
+   entry in `_config/sites.json`.~~ **Done on this install** (authorised 2026-11-30,
+   one-time exception to the rule that agents never touch `_config/`):
 
    ```json
    "sites": { "mid_awe": { "…": "…", "plugins": ["research-map"] } }
    ```
 
-2. **Delete the three sample data files** before publishing: `data/blog/posts/example-first-post.json`,
-   `data/shop/products.json`, `data/research/example-report.json`. They exist so the
-   plugins have something to render locally; each says so in its own title.
+   **`_config/sites.json` is git-ignored**, so this line is local to this machine and
+   is *not* on the branch. Any other deployment needs it added again by hand, and
+   nothing in a clone will remind anyone — the map simply renders without claims, which
+   is a valid state and so looks like a design choice rather than a missing line.
+   `_templates/http-test.php` counts the claim nodes and fails when they are absent, so
+   run it after deploying.
+
+2. **Delete the sample data files** before publishing: `data/blog/posts/example-first-post.json`,
+   `data/shop/products.json`, `data/research/demo-report.json`. They exist so the
+   plugins have something to render locally; each says so in its own title. All three
+   are git-ignored, so a fresh clone starts with empty feeds rather than these.
 
 3. **Under nginx**, add `data/research/` to the denied locations in `UPGRADING.md`
-   alongside `_config/` and `data/comments/`, and `_plugins/` alongside
-   `_papyr/plugins/`. `.htaccess` files are Apache-only.
+   alongside `_config/` and `data/comments/`, and `_plugins/` **and `_templates/`**
+   alongside `_papyr/plugins/`. `.htaccess` files are Apache-only, and `_templates/`
+   now holds two CLI scripts as well as the Twig sources — one of which writes pages.
 
 ---
 
@@ -264,6 +306,22 @@ things in it changed:
 
 `CLAUDE.md` gains a short "Template library" entry under *Existing Files* pointing here.
 
+Three disagreements found and fixed while closing the HTTP gap, recorded because each was
+a case of a comment or a doc describing an intention rather than the behaviour:
+
+4. **`_plugins/blog/plugin.php` cited "proposal E10"** for the soft-404; this ADR calls
+   it **E8**. There is no E10. The number was corrected and the claim narrowed — the
+   file's header said an unknown slug "is a 404", which only the branch comment twenty
+   lines down qualified as soft. `http-test.php` now asserts the 200 and the message, so
+   the doc and the wire agree.
+5. **§12 listed 8 of the 14 unit suites** and totalled 496 checks. Running all of them
+   gives **776**. The missing six (`pages`, `panel`, `comments`, `mapcard`, `themes`,
+   `hsl`) are engine suites this library does not touch, but a total that omits them is
+   not a total.
+6. **§7 item 1 told Chuck to add a line that is now added**, and said nothing about
+   `_config/sites.json` being git-ignored — which is the part that matters for anyone
+   deploying this anywhere else.
+
 ---
 
 ## 11. Philosophy check
@@ -284,16 +342,25 @@ things in it changed:
 
 Run from the site root; all green on `agent/mid-9-templates`.
 
+**Unit level — no web server needed.** `776 checks, 0 failed`.
+
 ```sh
 php _templates/test.php                # 240 checks — the 8 real starters, rendered
-php _plugins/research/test.php         #  43 checks — admin/visitor split; the boot
-                                       #    provider against the real data/research/
+php _plugins/research/test.php         #  54 checks — admin/visitor split; the boot
+                                       #    provider against the real data/research/;
+                                       #    topic <-> page mapping both ways
 php _papyr/tests/sections-test.php     #  26 checks
 php _papyr/tests/starters-test.php     #  64 checks
 php _papyr/tests/addpage-test.php      #  23 checks
 php _papyr/tests/templates-test.php    #  10 checks
 php _papyr/tests/plugins-test.php      #  67 checks
 php _papyr/tests/deny-test.php         #  23 checks
+php _papyr/tests/pages-test.php        #  78 checks
+php _papyr/tests/panel-test.php        #  57 checks
+php _papyr/tests/comments-test.php     #  47 checks
+php _papyr/tests/mapcard-test.php      #  28 checks
+php _papyr/tests/themes-test.php       #  26 checks
+php _papyr/tests/hsl-test.php          #  33 checks
 ```
 
 The engine tests build scratch sites with invented starters, so they prove the engine
@@ -304,17 +371,56 @@ and quote-breaking payloads — and it is where the "no PHP from a field" and "e
 from `list.html.twig`'s `known` list, or giving the live-map starter its own `<main>`, both
 fail it.
 
-### Not yet verified
+**Over HTTP — against the running install.** `146 checks, 0 failed`.
 
-- **No page from these starters has been served over HTTP.** Doing that means creating
-  pages in the live site root, which needs Chuck's go-ahead. The request-time half
-  (`blog`, `shop`, `research` output; the click-to-load facade; phone-width layout) is
-  therefore covered by unit-level rendering and the research reader's tests, not by a
-  real request.
-- **`research-map` has never run on the live site.** It is boot-mode, and
-  `_config/sites.json` has no `"plugins"` key, so `map.php` currently carries no claim
-  nodes — confirmed by fetching it (0 `claim:` nodes, and no private text). That is the
-  correct inert state, not a fault; see §7 for the one line that turns it on.
+```sh
+php _templates/make-demo.php           # writes demo/ — one page per starter
+php _templates/http-test.php           # 146 checks — fetches each one as a visitor
+```
+
+`demo/` is git-ignored: generated output, rebuilt from `make-demo.php` in a second, and
+not something to carry 200 KB of in a diff. `make-demo.php` calls
+`Starters::vars()` then `PageWriter::create()` with the starter's own template — the same
+two calls `_papyr/api/pages.php` makes, in the same order.
+
+What the HTTP pass covers that no unit test could:
+
+- a page in a **sub-folder** boots at all — `_base.html.twig` walks up from `__DIR__`
+  looking for `nav.php`, which was plausible and had never once run
+- **`root` resolves one level up**, so generation-time markup works at any depth; and
+  request-time plugin markup uses an absolute `basePath` instead, which is a different
+  mechanism and had to be accepted as equally correct
+- **a boot plugin listed in `_config/sites.json` actually boots** — asserted by counting
+  `claim:` nodes in `map.php`, because zero nodes is also what a *broken* provider looks
+  like
+- **what an anonymous visitor receives**, which is the only audience the privacy claims
+  are about and the one a CLI test cannot impersonate: `EMBARGOED` appears in neither the
+  report page nor the map, no `ps-st-private` badge is emitted, and every
+  `data/research/*.json` answers 403
+- **the library's own source is not downloadable** — `.twig`, `.php` and `.json` under
+  `_templates/`, and the plugins' code — while the band kit's CSS and JS still are
+
+Mutation-checked, four ways, each reverted afterwards: removing `"plugins":
+["research-map"]` from `_config/sites.json` (3 fail), making the private claim public
+(2 fail), reverting `_templates/.htaccess` to the engine's twig-only rule (3 fail), and
+breaking nested-path topic resolution in `lib.php` (5 fail).
+
+### Still not verified
+
+- **The Add Page form itself.** `make-demo.php` drives the same renderer and writer
+  `pages.php` drives, but not the HTTP form in front of them, nor its admin + CSRF +
+  same-origin gate. Driving that needs the admin password, which exists on disk only as
+  a bcrypt hash. So a green run means "these starters produce correct pages", not
+  "Add Page works".
+- **No browser has rendered any of this.** Every check is on the bytes on the wire.
+  Layout at phone width, whether the Vanta background actually paints, whether the 3D
+  map is legible, and whether the click-to-load facade swaps in its iframe are all
+  unverified — they need a human or a headless browser looking at pixels.
+- **`data/blog/` and `data/shop/` are web-served** (200), unlike `data/research/` (403).
+  That is deliberate today: neither plugin filters anything by viewer, so every byte in
+  those files is already on the rendered page. It becomes a hole the moment either format
+  grows a draft or private flag. `http-test.php` asserts the filter-free state, so the
+  check starts failing exactly when the deny rule becomes necessary.
 
 ---
 
