@@ -340,9 +340,13 @@ requests — a POST can always be sent without going through the UI.
   `error_log()` and return gracefully. Never let a scan failure crash the CMS.
 - No inline HTML in PHP classes (`core/`). Templates/partials/admin pages are
   the one place PHP+HTML mixing is expected in this codebase.
-- `composer.json` has `optimize-autoloader: true` — a new class file under
-  `Papyr\Core\` needs `composer dump-autoload -o` (run from `_papyr/`) before
-  it's autoloadable, since the classmap is static, not scanned at runtime.
+- `composer.json` has `optimize-autoloader: true`, but the autoloader is not
+  authoritative: a new class file under `Papyr\Core\` loads through Composer's
+  PSR-4 fallback (`Papyr\Core\` → `core/`) without a rebuild. Run
+  `composer dump-autoload -o` (from `_papyr/`) anyway, so the optimized
+  classmap stays complete, and on FTP-only hosts upload the two changed
+  `vendor/composer/` files (`autoload_classmap.php`, `autoload_static.php`) —
+  see UPGRADING.md, *Uploading by FTP*.
 
 ### File Operations
 - Always use absolute paths. Derive them from `__DIR__` or the configured root.

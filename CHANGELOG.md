@@ -28,7 +28,7 @@ wider `_templates/` deny rule. `Version::ENGINE` is `0.2.1`, so a plugin can req
 - A site copy of `list.html.twig` that calls `papyr_sections()` fails to render on an older
   engine (UPGRADING.md).
 
-## 0.2.0 — unreleased
+## 0.2.0 — not released on its own; included in 0.2.1
 
 ### Added
 - **Site-owned `_config/`** (ADR-002 Phase B): `sites.json`, `secret.php` and `invite.php` live in
