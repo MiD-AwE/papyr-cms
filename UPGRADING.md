@@ -56,7 +56,8 @@ location ^~ /_config/       { deny all; }
 location ^~ /data/comments/ { deny all; }
 location ^~ /_trash/        { deny all; }
 location ~ \.twig$          { deny all; }
-location ~ ^/(_papyr/plugins|_plugins)/.*\.(php|phtml|json)$ { deny all; }
+location ^~ /_papyr/plugins/  { location ~ \.(twig|php|phtml|json)$ { deny all; } }
+location ^~ /_plugins/         { location ~ \.(twig|php|phtml|json)$ { deny all; } }
 location ^~ /data/research/    { deny all; }
 location ^~ /_templates/       { location ~ \.(twig|php|phtml|json)$ { deny all; } }
 ```
@@ -66,6 +67,9 @@ location ^~ /_templates/       { location ~ \.(twig|php|phtml|json)$ { deny all;
 writes pages: the `^~` prefix keeps any `location ~ \.php$` handler elsewhere in your
 config from ever running a script there, and the nested rule denies source and scripts
 while the band kit's CSS and JS stay served — the same split as `_templates/.htaccess`.
+The two plugin folders work the same way: plugin code and `plugin.json` are denied, the
+plugins' own assets are served. Under `^~` the top-level `\.twig$` rule no longer reaches
+inside these three folders, which is why each nested rule lists `twig` itself.
 
 Writable by the web server's group (`daemon` / `www-data` below; it's the same lesson as the
 secret files, and the next install shouldn't have to rediscover it):
