@@ -53,11 +53,17 @@ Secret files are `0640`, group = the web server's group (XAMPP: `daemon`; Debian
 If login says the secret file is *unreadable*: `sudo chgrp <web-group> _config/secret.php`.
 Apache: the engine writes the deny rules itself, never overwriting an existing `.htaccess`.
 `_config/`, `data/comments/` and `_trash/` deny everything; `_papyr/templates/` (shipped)
-denies `*.twig` sources. `_templates/` ships a wider rule — `.twig`, `.php`, `.phtml` and
-`.json` — because that folder holds CLI scripts as well as sources, one of which writes
-pages; the engine would otherwise write a twig-only rule there the first time a page boots
-(ADR-004 §6, E9). The engine never overwrites an existing `.htaccess`, so delete that file
-and you get the weaker rule back.
+denies `*.twig` sources. `_templates/` denies `.twig`, `.php`, `.phtml` and `.json`, because
+that folder can hold CLI scripts as well as sources (this site's `make-demo.php` writes
+pages); the engine writes that rule the first time a page boots, and CSS, JS and images
+there are still served (ADR-004 E9).
+
+**Check `_templates/.htaccess` when you upgrade.** Engines before the section-discovery
+release (see `CHANGELOG.md`) wrote a twig-only rule there, and the engine never overwrites
+an existing `.htaccess` — so a site that already has one keeps the old rule, and any `.php`
+in `_templates/` stays runnable by a request. If yours reads `<FilesMatch "\.twig$">`,
+delete it and load any page (the engine writes the wide rule), or change the pattern to
+`\.(twig|php|phtml|json)$` by hand.
 Nginx ignores `.htaccess`; add the equivalents yourself:
 
 ```nginx

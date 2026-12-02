@@ -57,6 +57,13 @@ class TemplateEngine
     /** Site-owned template root, relative to the site root (ADR-002 §7.3). */
     public const SITE_DIR = '_templates';
 
+    /**
+     * Files in SITE_DIR the web must never serve (ADR-004 E9): Twig sources,
+     * and the scripts and JSON a site keeps beside them (make-demo.php writes
+     * pages; starter.json). CSS, JS and images there stay servable.
+     */
+    public const SITE_DENY = '\\.(twig|php|phtml|json)$';
+
     /*
      * The loader roots for a site, in lookup order:
      *   {siteRoot}/_templates/   — site-owned, survives engine upgrades (only if it exists)
@@ -81,7 +88,8 @@ class TemplateEngine
     /**
      * {siteRoot}/_templates when it exists, else null. The folder is made by
      * hand, so the first time the engine finds it without a deny rule it adds
-     * one for Twig sources (DenyRule); an existing .htaccess is left alone.
+     * one (DenyRule, SITE_DENY); an existing .htaccess is left alone — which
+     * also means a rule written by an older engine is never widened.
      */
     public static function siteDir(string $siteRoot): ?string
     {
@@ -92,7 +100,8 @@ class TemplateEngine
         if (!is_dir($dir)) {
             return null;
         }
-        DenyRule::ensure($dir, 'PapyrCMS: site templates are rendered by the engine, never served as source.', '\\.twig$');
+        DenyRule::ensure($dir, 'PapyrCMS: site templates are rendered by the engine, never served as source;'
+            . ' the scripts and JSON beside them are never run or served by a request.', self::SITE_DENY);
         return $dir;
     }
 
