@@ -357,17 +357,30 @@ check('  a page written without the flag is not a draft',
     && empty($scanner->getPages('t', true)['d-live.php']['draft'] ?? false));
 
 /* And the default, read off make-demo.php's own behaviour rather than its
-   source: --dry-run writes nothing and still names the state it would write. */
-$dry = (string) @shell_exec('php ' . escapeshellarg("$site/_templates/make-demo.php")
-    . ' --dry-run 2>&1');
-/* Report the "Would build …" line, not the first line of output: bootstrap.php
-   may warn about an unconfigured AI provider first, which is unrelated noise. */
-check('  make-demo.php writes drafts unless asked otherwise',
-    str_contains($dry, '(drafts)') && !str_contains($dry, '(published)'),
-    preg_match('/^Would build .*$/m', $dry, $hit) ? $hit[0] : 'no "Would build" line');
-check('  …and --publish is what overrides it',
-    str_contains((string) @shell_exec('php ' . escapeshellarg("$site/_templates/make-demo.php")
-        . ' --dry-run --publish 2>&1'), '(published)'));
+   source: --dry-run writes nothing and still names the state it would write.
 
-echo "\n$checks checks, $fails failed\n";
+   make-demo.php boots the engine, and bootstrap.php exits without a
+   sites.json. That file is site-owned and git-ignored, so a fresh clone has
+   none: these two checks SKIP there rather than fail. Same lookup as
+   SiteConfig::path() — _config/ first, then the legacy _papyr/config/. */
+$skipped = 0;
+$hasConfig = is_file("$site/_config/sites.json") || is_file("$engine/config/sites.json");
+if (!$hasConfig) {
+    echo "  SKIP  make-demo.php's default publication state (2 checks): no _config/sites.json"
+        . " — it is git-ignored, so a fresh clone has none\n";
+    $skipped += 2;
+} else {
+    $dry = (string) @shell_exec('php ' . escapeshellarg("$site/_templates/make-demo.php")
+        . ' --dry-run 2>&1');
+    /* Report the "Would build …" line, not the first line of output: bootstrap.php
+       may warn about an unconfigured AI provider first, which is unrelated noise. */
+    check('  make-demo.php writes drafts unless asked otherwise',
+        str_contains($dry, '(drafts)') && !str_contains($dry, '(published)'),
+        preg_match('/^Would build .*$/m', $dry, $hit) ? $hit[0] : 'no "Would build" line');
+    check('  …and --publish is what overrides it',
+        str_contains((string) @shell_exec('php ' . escapeshellarg("$site/_templates/make-demo.php")
+            . ' --dry-run --publish 2>&1'), '(published)'));
+}
+
+echo "\n$checks checks, $fails failed" . ($skipped > 0 ? ", $skipped skipped" : '') . "\n";
 exit($fails > 0 ? 1 : 0);

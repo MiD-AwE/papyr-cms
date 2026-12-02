@@ -184,7 +184,19 @@ $ctxFor = static function (bool $admin, array $pages): Papyr\Core\Context {
     );
 };
 $realTopics = topics();
-check('the site has at least one real topic file', $realTopics !== [], implode(',', $realTopics));
+
+/* data/research/*.json is site content and git-ignored, so a fresh clone has
+   no topic files and this whole section has nothing to read. Skip it — every
+   check below indexes into $realTopics, and an empty list is a missing input,
+   not a broken provider. Keep the count in step with the checks that follow. */
+if ($realTopics === []) {
+    $skipped = 11;
+    echo "  SKIP  the boot provider against data/research/ ($skipped checks): no topic files"
+        . " — data/research/*.json is git-ignored, so a fresh clone has none\n";
+    echo "\n$checks checks, $fails failed, $skipped skipped\n";
+    exit($fails > 0 ? 1 : 0);
+}
+check('the site has at least one real topic file', true, implode(',', $realTopics));
 
 /* Register the provider once, exactly as a boot would, then query it with a
    different Context each time. That is how the hook is meant to be used:

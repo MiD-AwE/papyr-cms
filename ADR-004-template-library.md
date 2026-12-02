@@ -381,12 +381,34 @@ a case of a comment or a doc describing an intention rather than the behaviour:
 
 Run from the site root; all green on `agent/mid-9-templates`.
 
-**Unit level — no web server needed.** `796 checks, 0 failed`.
+**Unit level — no web server needed.** Two totals, because some checks read files that
+are site-owned and git-ignored, so a clone never has them:
+
+| Where | Run | Skipped | Failed |
+|---|---|---|---|
+| A fresh clone (`composer install` in `_papyr/`, nothing else) | 783 | 13 | 0 |
+| This install (`_config/sites.json` and a `data/research/` topic present) | 796 | 0 | 0 |
+
+The 13 that need local files, each printed as `SKIP` with the reason, exit code still 0:
+
+- **`_templates/test.php`, 2 checks** — `make-demo.php --dry-run`, run both ways to pin the
+  default publication state. They need **`_config/sites.json`** (or the legacy
+  `_papyr/config/sites.json`): `make-demo.php` boots the engine, and `bootstrap.php`
+  exits without one.
+- **`_plugins/research/test.php`, 11 checks** — the whole boot-provider section, which reads
+  the site's real `data/research/`. They need **at least one `data/research/*.json` topic
+  file**; with none there is nothing to give the provider.
+
+Everything else — all 12 engine suites (482 checks), the other 258 in `_templates/test.php`
+and the other 43 in `_plugins/research/test.php` — builds its own scratch data and needs
+neither.
 
 ```sh
-php _templates/test.php                # 260 checks — the 8 real starters, rendered
-php _plugins/research/test.php         #  54 checks — admin/visitor split; the boot
-                                       #    provider against the real data/research/;
+php _templates/test.php                # 260 checks (258 + 2 SKIP on a fresh clone)
+                                       #    — the 8 real starters, rendered
+php _plugins/research/test.php         #  54 checks (43 + 11 SKIP on a fresh clone)
+                                       #    — admin/visitor split; the boot provider
+                                       #    against the real data/research/;
                                        #    topic <-> page mapping both ways
 php _papyr/tests/sections-test.php     #  26 checks
 php _papyr/tests/starters-test.php     #  64 checks
@@ -420,6 +442,11 @@ by flipping that default: 1 fail, naming the state it found.
 
 **Over HTTP — against the running install.** `140 checks, 0 failed` as `make-demo.php`
 leaves things; `148 checks, 0 failed` with the demo published.
+
+This install only. The HTTP pass needs Apache serving the site, a base URL (the site's
+`url` in `_config/sites.json`, or `--base=`), and the `demo/` that `make-demo.php` writes —
+which needs `sites.json` too. On a fresh clone `http-test.php` stops at *No site url in
+_config/sites.json* and runs nothing, so it is in neither unit total above.
 
 ```sh
 php _templates/make-demo.php           # writes demo/ — one page per starter, as drafts

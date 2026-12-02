@@ -717,6 +717,12 @@ that exists, that each starter calls exactly the plugins it should, and that a
 page has exactly one `<main>` (none when a live map band supplies it). It never
 writes to the live site. Add a case to it when you add a starter.
 
+On a fresh clone both suites print `SKIP` for a few checks and still exit 0:
+`_templates/test.php`'s two `make-demo.php` checks need `_config/sites.json`, and
+`_plugins/research/test.php`'s boot-provider section needs a `data/research/*.json`
+topic. Both are git-ignored. On a working install, a `SKIP` means one of them has gone
+missing.
+
 Then the engine tests for what you touched:
 
 ```sh
