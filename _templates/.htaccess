@@ -5,7 +5,8 @@
 #         the layout logic, and starter templates are the one place the library
 #         is allowed to contain literal PHP.
 # .php    test.php and make-demo.php are CLI tools, and make-demo.php *writes
-#         pages*. Each one refuses to run outside the CLI on its first line, but
+#         pages*. Each one refuses to run outside the CLI (its PHP_SAPI guard)
+#         before any file is loaded or written, but
 #         a page writer reachable over HTTP should not be relying on a single
 #         guard clause to stay unreachable — so it is denied here as well.
 # .json   starter.json holds field definitions, not secrets, but there is no

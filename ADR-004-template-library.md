@@ -214,14 +214,16 @@ reading §1 again with that in mind before judging the catalogue as thin.
 **E9 is the one with a security edge**, and it only appeared once `_templates/` held a
 script rather than only templates. `make-demo.php` writes pages. Under the engine's default
 rule that file is reachable over HTTP, and the only thing stopping a request from running a
-page writer is the `PHP_SAPI !== 'cli'` guard on its first line. One guard clause is not
-where that decision belongs, hence the hand-written rule — and hence this proposal, because
-the next site to grow a script in `_templates/` will not know to write one.
+page writer is the `PHP_SAPI !== 'cli'` guard before any file is loaded or written. One
+guard clause is not where that decision belongs, hence the hand-written rule — and hence
+this proposal, because the next site to grow a script in `_templates/` will not know to
+write one.
 
 **`make-demo.php` stays in `_templates/`**, next to the starters it builds from, on two
-layers rather than one (reviewed 2026-12-01). The guard is `make-demo.php:49` —
-`if (PHP_SAPI !== 'cli') { exit("CLI only.\n"); }`, before the first `require`, so nothing
-loads under a web request; `test.php:34` and `http-test.php:41` have the same line. The
+layers rather than one (reviewed 2026-12-01). The guard is the script's
+`if (PHP_SAPI !== 'cli') { exit("CLI only.\n"); }`, after the docblock and before the
+first `require`, so nothing loads under a web request; `test.php` and `http-test.php`
+carry the same guard ahead of any code that loads or fetches anything. The
 deny rule is the layer that does not depend on reading the file: all three answer **403**
 over HTTP, asserted in `http-test.php`. Moving the script outside the document root would
 remove the second layer and leave the first, which is the weaker of the two.
