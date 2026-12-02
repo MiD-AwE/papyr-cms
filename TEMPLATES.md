@@ -108,8 +108,8 @@ These are not style preferences. Breaking one breaks the site or its security.
     site asset is `{{ root }}assets/…` (or `m.href()` for a typed link), so the
     generated page works at any folder depth with no engine at request time.
     `$_papyrBasePath` is a deprecated global (removed in 0.3) that only exists
-    when `nav.php` has booted. `about.php` still uses it for its two GSAP
-    `<script>` tags; do not copy that.
+    when `nav.php` has booted. In a hand-made page, the same rule is a plain
+    relative path: `about.php` loads `assets/gsap/gsap.min.js`.
 
 ---
 

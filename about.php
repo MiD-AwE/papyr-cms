@@ -280,8 +280,8 @@ $_swatches = function_exists('papyr_swatches_enumerate')
 
 <!-- Progressive enhancement: load GSAP only if present in /assets/.
      If it fails to load, the no-JS fallback below reveals everything. -->
-<script src="<?= htmlspecialchars($_papyrBasePath ?? '', ENT_QUOTES, 'UTF-8') ?>/assets/gsap/gsap.min.js"></script>
-<script src="<?= htmlspecialchars($_papyrBasePath ?? '', ENT_QUOTES, 'UTF-8') ?>/assets/gsap/ScrollTrigger.min.js"></script>
+<script src="assets/gsap/gsap.min.js"></script>
+<script src="assets/gsap/ScrollTrigger.min.js"></script>
 <script>
 (function () {
   var reduce = window.matchMedia &&
