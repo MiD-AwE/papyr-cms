@@ -4,9 +4,10 @@
   Generation time only: the output is plain HTML/CSS, no Twig at request time.
 
   SITE-OWNED COPY of _papyr/templates/sections/list.html.twig. It differs in
-  three ways; an engine change to that file will not reach this site until this
-  copy is updated by hand (see ADR-004 §5 — engine proposal E1/E2 would remove
-  the need for the fork).
+  the ways below; an engine change to that file will not reach this site until
+  this copy is updated by hand. E1/E2 are done in the engine but did not end
+  the fork: points 2 and 3, the scroll reveal and the jsFor script map are what
+  keep it (ADR-004 §5).
 
     1. (No longer a difference.) `known` comes from papyr_sections(), as in
        the engine copy: every {type}.html.twig present, site and engine

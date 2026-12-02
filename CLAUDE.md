@@ -75,8 +75,8 @@ papyr-cms/                     ← site root (this repo doubles as the demo site
 ├── _config/                   ← SITE-OWNED: sites.json, secret.php, invite.php (+ deny .htaccess)
 ├── _templates/                ← SITE-OWNED starters + sections; wins over the engine's (ADR-004)
 │                                 + test.php, make-demo.php, http-test.php — CLI only.
-│                                 Its .htaccess denies .twig/.php/.json (engine default is
-│                                 .twig alone — proposal E9); make-demo.php writes pages.
+│                                 Its .htaccess denies .twig/.php/.phtml/.json — the rule the
+│                                 engine writes for a new _templates/ (E9); make-demo.php writes pages.
 ├── _plugins/                  ← SITE-OWNED plugins (optional; wins over a core plugin of the same name)
 │                                 blog, shop, research, research-map; _lib/ is shared, not a plugin
 │
@@ -107,7 +107,8 @@ papyr-cms/                     ← site root (this repo doubles as the demo site
     │   ├── NavBuilder.php     ← read-only nested tree from manifest pages
     │   ├── AIBridge.php       ← provider-agnostic AI routing
     │   ├── PageWriter.php     ← Add Page → Twig render → write file; guardPath()
-    │   ├── TemplateEngine.php ← Twig wrapper; extractVarNames()
+    │   ├── TemplateEngine.php ← Twig wrapper; extractVarNames(); papyr_sections(); SITE_DENY
+    │   ├── Sections.php       ← section-type discovery from the files present (ADR-004 E1)
     │   ├── TokenRegistry.php  ← theme token bound/unbound/missing reconciliation
     │   ├── UrlResolver.php    ← request-derived URL base path (no config, no hardcoding)
     │   ├── Context.php        ← papyr(): the read-only request context
@@ -186,6 +187,9 @@ lists more than one entry.
 
 ### `_papyr/core/PageWriter.php` / `TemplateEngine.php`
 - `TemplateEngine::render(string $template, array $vars)`, `extractVarNames()` (strips Twig comments before scanning)
+- **Section discovery (ADR-004 E1).** Every engine registers the Twig function `papyr_sections()` → `Sections::discover()` over its loader roots: each `{type}.html.twig` in `{root}/sections/`, site first, minus `_`-prefixed names and `list`, names `^[a-z0-9-]{1,40}$` only. `sections/list.html.twig` includes a section only if its `type` is in that list, so page data never becomes a template path on its own. A function, not a global, so no render context can replace the list; scanned once per engine instance. A type with no `.css` is fine (`source(…, ignore_missing = true)`).
+- **Section position (E2).** `list.html.twig` passes `i` (`loop.index0`) and `n` (`loop.length`) beside `s`, never inside it; both count the list as given, skipped types included. Used only for each engine section's root `id="ps-{type}-{i}"`, behind `i is defined` so an older site copy that passes no `i` gets the old markup.
+- **`TemplateEngine::SITE_DENY`** = `\.(twig|php|phtml|json)$` (E9): what `siteDir()` hands `DenyRule::ensure()` for a new `_templates/`. An existing `.htaccess` is never touched, so a site with an older twig-only rule keeps it — UPGRADING.md says to check.
 - `TemplateEngine::normalize()` (private) — self-corrects a template name whose leading segments duplicate the loader root (e.g. a config `template` value accidentally authored as `_papyr/templates/sites/...` against a loader already rooted at `_papyr/templates`). Fixed 2026-07-09 after this exact doubling broke Add Page; derives the overlap from the loader's actual configured directories, no hardcoded path segments — same principle as `UrlResolver`.
 - `PageWriter::create($relPath, $vars, $template)` — the web path (Add Page, map card): never overwrites (409, file opened with mode `x`); `<?` in every submitted value becomes `&lt;?`, and output holding more `<?` than the template renders with empty fields is refused (422). Raw PHP stays a manual-edit feature.
 - `setDraft($relPath, bool)` — promote/demote by editing only the `<!-- papyr:draft -->` marker: after the real `<body>` (the opening PHP block is skipped), else `<head>`, else after that block, inside the first 4 KB (422 otherwise). Keeps the page's `manually_edited` flag as it was.
@@ -196,15 +200,15 @@ lists more than one entry.
 
 ### Page writes (ADR-002 Phase E2)
 - `_papyr/api/pages.php` — POST JSON `{action, csrf, …}`: `create` (`dir`, `slug`, `layout` = a starter, `fields`, `draft`, optional `theme` written through `ThemeStore`), `promote`, `demote`, `trash`. Writes only through PageWriter; every reply carries `node` and the whole admin map graph (`root`) so the map merges it without a reload.
-- Starters (`Papyr\Core\Starters`): `{site}/_templates/starters/{name}/` wins over `_papyr/templates/starters/{name}/`; `page.html.twig` + `starter.json` (fields: text, textarea, html, url; `title` required). `papyr()->starters()` gives the admin names/labels, never paths.
+- Starters (`Papyr\Core\Starters`): `{site}/_templates/starters/{name}/` wins over `_papyr/templates/starters/{name}/`; `page.html.twig` + `starter.json` (fields: text, textarea, html, url, select; `title` required). A `select` (E7) needs `options` — a non-empty list of unique strings, 1–80 characters — and a `default`, if given, among them, else the starter is refused and logged; `vars()` passes a value only if it equals an option exactly, otherwise the default (or the first option). Add Page renders a `<select>`; the server is the gate. `papyr()->starters()` gives the admin names/labels, never paths.
 - Add Page (dashboard) renders the chosen starter's fields and posts to `pages.php`. The site-map card (admin) offers Publish / Make draft, Move to trash (Papyr-made pages, second click confirms) and New page here on folders; visitors get no file metadata (`mtime`, `cms_managed` dropped server-side).
 - `_papyr/templates/partials/hsl-sliders.php` — the one HSL slider component (`window.PapyrHsl.build/parse`), hosted by the theme panel and Add Page. Typed colours: `149 57% 43%`, commas, `hsl(…)`, `#rrggbb`, `#rgb`.
 
 ### Template library (ADR-004) — `_templates/`, `_plugins/`, `TEMPLATES.md`
-- **Site-owned; `_papyr/` untouched.** `TEMPLATES.md` is the how-to for anyone building pages or templates; `ADR-004-template-library.md` holds the decisions and nine engine proposals (none applied).
+- **Site-owned; `_papyr/` untouched.** `TEMPLATES.md` is the how-to for anyone building pages or templates; `ADR-004-template-library.md` holds the decisions and the engine proposals (§6: E1, E2, E9 and a `select` field type done in MID-10; the rest still proposals).
 - **Three layers, split by rendering time.** `starter.json` fields are flat scalars and a starter's Twig runs *once* at Add Page, so anything that is a **list that grows** (posts, products, claims) cannot be a starter — it reads data per request from `_plugins/`. Sections (15 site types + the engine's 4) are the layout vocabulary; 8 starters assemble them; `blog`, `shop`, `research` (render) and `research-map` (boot) are the request-time half. A plugin cannot be both: `Plugins::render()` returns early for anything already booted.
 - **Variety comes from modifiers, not more section types.** `tone`/`width`/`pad`/`align`/`flip`/`overlap`/`reveal` per band, resolved once in `_templates/sections/_base.css`. Raw colours are `--ps-c-*`; each tone class remaps the role names section CSS reads (`--ps-ink`, `--ps-band-ink`, …), so a section never decides whether it is light or dark — and the engine's four sections take tones without their CSS being edited.
-- **Site copy of `list.html.twig`** (knows the site types, wraps each band in a `ps-slot`, passes `i`). Cost: an engine change to that file no longer reaches this site. Proposals E1/E2 would remove the fork.
+- **Site copy of `list.html.twig`** (wraps each band in a `ps-slot` with its modifiers, scroll reveal, a `jsFor` map of shared section scripts, passes `i` but not `n`). Its `known` line calls `papyr_sections()` like the engine copy, so a new section type is just its files. Cost: other engine changes to that file still do not reach this site. Per-type section scripts are **deferred** (ADR-004 §6): `split` borrows `media.js`, so one-script-per-type is the wrong shape; it is to be designed together with moving the slot modifiers and `jsFor` into the engine.
 - **Research ↔ map.** `data/research/{topic}.json` is the first producer for `MapTree::STATUS_COLORS` — the same claims render as status cards on their report page and as `map.nodes` on `map.php`, through one reader (`_plugins/research/lib.php`), so card and node cannot disagree. `visibility: private` is dropped server-side in both; `data/research/` is deny-ruled. The map half needs `"plugins": ["research-map"]` in `_config/sites.json` — **present on this install** (one-off authorisation, ADR-004 §7), but that file is git-ignored, so the line is local and any other deployment needs it again; `_papyr/config/sites.json.example` and `UPGRADING.md` ("Boot plugins are opt-in") are where a clone finds that out.
 - **A draft page carries no map nodes.** `nav.php` drops drafts from the plugin context for a non-admin viewer, and `research-map` parents its nodes to the page owning the topic — so drafting a report page leaves the cards on the page and removes the claims from the public map, which is byte-identical to the plugin not being installed. Correct, and the reason `demo/` (written as drafts) needs `make-demo.php --publish` before `http-test.php` can verify that integration at all. **A draft is unlisted, not unreachable**: Apache still answers 200 to anyone with the URL — never use one as a privacy control.
 - **The page→data join is one-way.** A page key is its path with `/` as `_`, so `demo/report.php` → `demo-report.json` (`lib.php`: `topicForPage`, `topicForPagePath`, `pagesByTopic`). Never invert it: `research-map` used to turn a topic's `-` back into `/` with a flat fallback, which reads a topic two ways out of four — so a page in a folder whose name also held a `-` got cards but no map nodes, silently. It now asks every page for its own topic instead.
@@ -414,18 +418,14 @@ In priority order:
 5. **README / `sites.json.example`** for open-source release. `.gitignore`,
    `secret.php.example`, and `.htaccess.example` are already in place ahead
    of `git init`.
-6. **ADR-004's nine engine proposals** — none applied; each has a site-side
-   workaround in place today. The four worth looking at first are **E1/E2**
-   (`list.html.twig` discovering section types and passing `loop.index0`,
-   which would end this site's fork of that file), **E5** (a repeating field
-   type for Add Page, the single biggest limit on what a starter can do),
-   **E4** (`DenyRule` covering `data/research/` the way it covers
-   `data/comments/`, instead of a hand-written rule), and **E9** — the only
-   one with a security edge: `TemplateEngine.php:81` writes
-   `_templates/.htaccess` denying `\.twig$` only, so a `.php` file in that
-   folder is web-reachable. `_templates/make-demo.php` **writes pages**. A
-   hand-written wider rule is in place and the engine never overwrites an
-   existing one, but delete it and the weak rule comes back.
+6. **ADR-004's engine proposals.** Done in the MID-10 engine pass: **E1**
+   (section discovery), **E2** (`i`/`n`, stable ids), **E9** (the wide
+   `_templates/` deny rule) and a **`select`** field type (MID-10 called it
+   "E7 select"; it is not ADR-004's E7). Still proposals: **E5** (a repeating
+   field type for Add Page, the single biggest limit on what a starter can
+   do), **E4** (`DenyRule` covering `data/research/`), E3, E6, E7, E8, and
+   per-type section scripts (MID-10's "E4"), deferred until the slot
+   modifiers and `jsFor` move into the engine. ADR-004 §6 has the mapping.
    ADR-004 §7 item 1 is **done**: `"plugins": ["research-map"]` is in this
    site's `_config/sites.json` (one-off authorisation 2026-11-30) and `map.php`
    serves the claim nodes with the demo published. That file is git-ignored, so

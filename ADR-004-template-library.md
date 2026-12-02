@@ -189,30 +189,59 @@ so two bands of the same type cannot collide on a DOM id.
 site until the copy is updated by hand. Proposals E1 and E2 below would remove the need
 for the fork entirely.
 
+**Update, MID-10 (2026-12-02).** E1 and E2 are done in the engine (§6), but they did not
+remove the fork, because the `known` list was the smallest of its differences. What
+changed:
+
+- The copy's `known` line is now `{% set known = papyr_sections() %}` (`315b997`), so a
+  new site section is just its files — no list to edit. Proven with no output change:
+  `demo/` rebuilt before and after, all eight pages byte-identical.
+- What keeps the fork: the `ps-slot` wrapper and its modifiers (tone, width, pad, align,
+  flip, overlap), the scroll reveal (`_reveal.css`/`.js` and GSAP), and the `jsFor` map
+  that shares one script between section types. It passes `i` (as before) but not `n`.
+- **Per-type section scripts are deferred** — MID-10's item "E4" (emit `{type}.js` once
+  per page for each used type). This site's `jsFor` maps `split` to `media.js`, because a
+  `split` band can carry an embed facade too; one-script-per-type cannot express that,
+  so a page with only `split` bands would lose its embed script. It is the wrong shape,
+  and it will be designed together with moving the slot modifiers and `jsFor` script
+  sharing into the engine. Its second step — moving section scripts that use a
+  `window.__ps_*` "already ran" guard into `{type}.js` — has **nothing to migrate**: no
+  section script on this site uses such a guard.
+
 ---
 
-## 6. Engine changes — proposals only
+## 6. Engine changes — proposals, and what MID-10 made
 
-None of these were made. Each has a site-side workaround already in place; the workaround
-is named so the trade is visible.
+Written as proposals, with the site-side workaround named so the trade is visible. The
+MID-10 engine pass (branch `agent/mid-10-engine`) made E1, E2 and E9, and a `select`
+field type; the rest are still proposals.
 
-| | Proposal | Workaround in place |
-|---|---|---|
-| **E1** | `list.html.twig` discovers section types instead of `known = ['hero','cards','features','cta']` | site copy of `list.html.twig` (§5) |
-| **E2** | pass `loop.index0` to each included section (one line) | the site copy does it |
-| **E3** | `papyr_plugin('site-map', ['embed' => true])` — emit `<section>`, not `<main>`, and size to its container | the `mindmap` starter omits its own `<main>` and the band's CSS un-fixes `#psm-stage`; works, but only that one starter may carry a live map |
-| **E4** | `DenyRule` covers `data/research/` the way it covers `data/comments/` | a hand-written `data/research/.htaccess`, plus a `.gitignore` un-ignore so it ships |
-| **E5** | a `repeat`/group field type for Add Page | repeating content is placeholder rows in the generated file, or lives in JSON behind a plugin |
-| **E6** | one shared `assets/three/` | `canvas.js` reuses an existing `window.THREE` rather than loading a second copy |
-| **E7** | `Scanner::extractMeta()` captures a date and an excerpt | post metadata lives in the post's JSON |
-| **E8** | let a plugin set an HTTP status before output (`papyr_status()`), so a missing blog post is a hard 404 | soft 404: a band renders after `<head>` is already sent, so `http_response_code()` cannot take effect |
-| **E9** | `TemplateEngine.php:81` writes `_templates/.htaccess` denying `\.twig$` only. Widen it to `\.(twig\|php\|phtml\|json)$`, as `_papyr/plugins/.htaccess` already does for code | a hand-written `_templates/.htaccess` with the wider rule, plus a `.gitignore` un-ignore so it ships. The engine never overwrites an existing one, so the stronger rule sticks — but delete it and the engine writes the weaker one back |
+**Numbering.** MID-10's ticket numbered two of its items differently from this table. Its
+"E4" was *section scripts once per page*, which is not a row here (this table's E4 is the
+`data/research/` deny rule, untouched); it is recorded in §5 as deferred. Its "E7" was
+*`select` and `repeat` field types*; this table's E7 is `Scanner::extractMeta()`, and
+the nearest row is **E5** (`repeat`). `select` is added below as **E7s**, so no existing
+number changes meaning; `repeat` stays E5, still a proposal.
+
+| | Proposal | Status | Workaround in place |
+|---|---|---|---|
+| **E1** | `list.html.twig` discovers section types instead of `known = ['hero','cards','features','cta']` | **Done** `40a3b7f` — `papyr_sections()`; this site's copy uses it since `315b997` | — (the site copy remains for its other differences, §5) |
+| **E2** | pass `loop.index0` to each included section (one line) | **Done** `d401dd8` — `i` and `n` beside `s`; engine sections get `id="ps-{type}-{i}"` | the site copy passes `i` |
+| **E3** | `papyr_plugin('site-map', ['embed' => true])` — emit `<section>`, not `<main>`, and size to its container | Proposal | the `mindmap` starter omits its own `<main>` and the band's CSS un-fixes `#psm-stage`; works, but only that one starter may carry a live map |
+| **E4** | `DenyRule` covers `data/research/` the way it covers `data/comments/` | Proposal | a hand-written `data/research/.htaccess`, plus a `.gitignore` un-ignore so it ships |
+| **E5** | a `repeat`/group field type for Add Page | Proposal | repeating content is placeholder rows in the generated file, or lives in JSON behind a plugin |
+| **E6** | one shared `assets/three/` | Proposal | `canvas.js` reuses an existing `window.THREE` rather than loading a second copy |
+| **E7** | `Scanner::extractMeta()` captures a date and an excerpt | Proposal | post metadata lives in the post's JSON |
+| **E7s** | a `select` field type for starters (MID-10 "E7 select") | **Done** `f2e5ac6` — validated `options`; `vars()` never passes an unlisted value; used by `showcase`'s `effect` | — |
+| **E8** | let a plugin set an HTTP status before output (`papyr_status()`), so a missing blog post is a hard 404 | Proposal | soft 404: a band renders after `<head>` is already sent, so `http_response_code()` cannot take effect |
+| **E9** | `TemplateEngine::siteDir()` wrote `_templates/.htaccess` denying `\.twig$` only. Widen it to `\.(twig\|php\|phtml\|json)$`, as `_papyr/plugins/.htaccess` already does for code | **Done** `35321d2` — `TemplateEngine::SITE_DENY`; an existing `.htaccess` is still never touched, so UPGRADING.md tells site owners to check theirs | the hand-written rule this site ships stays (identical pattern), plus its `.gitignore` un-ignore |
 
 **E5 is the one that most limits how useful the starter library can be**, and it is worth
 reading §1 again with that in mind before judging the catalogue as thin.
 
-**E9 is the one with a security edge**, and it only appeared once `_templates/` held a
-script rather than only templates. `make-demo.php` writes pages. Under the engine's default
+**E9 is the one with a security edge** (done in MID-10, `35321d2`: the engine now writes
+the wide rule; what follows is why it was needed), and it only appeared once `_templates/`
+held a script rather than only templates. `make-demo.php` writes pages. Under the engine's default
 rule that file is reachable over HTTP, and the only thing stopping a request from running a
 page writer is the `PHP_SAPI !== 'cli'` guard before any file is loaded or written. One
 guard clause is not where that decision belongs, hence the hand-written rule — and hence
@@ -527,7 +556,8 @@ breaking nested-path topic resolution in `lib.php` (5 fail).
 
 ## 13. Explicitly NOT in this ADR
 
-- Any change under `_papyr/`. §6 is proposals.
+- Any change under `_papyr/` as part of this ADR's own work. §6 was written as proposals;
+  the ones since made (E1, E2, E7s, E9) were made by MID-10 under its own authorisation.
 - Audiomack and Bandcamp embeds (Q4 — needs real links to test against).
 - Any checkout, cart, price or inventory logic (Q5).
 - Model loading on map nodes — that is ADR-003's `model` key.
