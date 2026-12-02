@@ -7,5 +7,5 @@ namespace Papyr\Core;
    sites.json. Bump per release; plugins declare `requires.papyr` against it. */
 final class Version
 {
-    public const ENGINE = '0.2.0';
+    public const ENGINE = '0.2.1';
 }

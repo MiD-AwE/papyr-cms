@@ -1,8 +1,10 @@
 # Changelog
 
-## Unreleased — engine pass: section discovery, position, `select`, deny rule (MID-10)
+## 0.2.1 — 2026-12-02
 
-Version number not yet decided (`Version::ENGINE` is still `0.2.0`).
+Engine pass (MID-10): section discovery, section position, the `select` field type, and the
+wider `_templates/` deny rule. `Version::ENGINE` is `0.2.1`, so a plugin can require
+`>=0.2.1` for any of these.
 
 ### Added
 - **Section discovery** (ADR-004 E1): `sections/list.html.twig` renders any section type whose

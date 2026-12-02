@@ -41,8 +41,8 @@ admin. That is by design, and it is why `demo/` is written as drafts (ADR-004 §
 ## A site copy of `list.html.twig` that calls `papyr_sections()`
 
 A site copy of `_templates/sections/list.html.twig` that sets
-`{% set known = papyr_sections() %}` needs an engine that has `papyr_sections()` — the
-section-discovery release (see `CHANGELOG.md`) or later. Against an older engine every
+`{% set known = papyr_sections() %}` needs an engine that has `papyr_sections()` — **0.2.1** or later
+(`Version::ENGINE`; see `CHANGELOG.md`). Against an older engine every
 page built from sections fails to render (*Unknown "papyr_sections" function*), so Add
 Page refuses it. Upgrade the engine before deploying such a copy; going back, put a fixed
 `known` list in its place.
@@ -58,10 +58,10 @@ that folder can hold CLI scripts as well as sources (this site's `make-demo.php`
 pages); the engine writes that rule the first time a page boots, and CSS, JS and images
 there are still served (ADR-004 E9).
 
-**Check `_templates/.htaccess` when you upgrade.** Engines before the section-discovery
-release (see `CHANGELOG.md`) wrote a twig-only rule there, and the engine never overwrites
-an existing `.htaccess` — so a site that already has one keeps the old rule, and any `.php`
-in `_templates/` stays runnable by a request. If yours reads `<FilesMatch "\.twig$">`,
+**Check `_templates/.htaccess` when you upgrade.** Engines before **0.2.1** wrote a
+twig-only rule there, and the engine never overwrites an existing `.htaccess` — so a site
+that already has one keeps the old rule, and any `.php` in `_templates/` stays runnable by
+a request. If yours reads `<FilesMatch "\.twig$">`,
 delete it and load any page (the engine writes the wide rule), or change the pattern to
 `\.(twig|php|phtml|json)$` by hand.
 Nginx ignores `.htaccess`; add the equivalents yourself:
