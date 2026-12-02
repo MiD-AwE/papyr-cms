@@ -1,0 +1,78 @@
+{#- Starter: rnd-report (site-owned). Built from sections; no style block of
+    its own — sections/list.html.twig writes their CSS.
+
+    This starter is the reason R&D reporting came first in the build order
+    (ADR-004 §2). MapTree::attach() already accepts {status} with
+    STATUS_COLORS fixed at proven / caution / disproven / open — a
+    research-claim vocabulary sitting in the engine with no producer. This page
+    is the producer: one data/research/{pageKey}.json renders as
+    status-coloured cards here AND as live nodes on map.php, the same four
+    colours in both, with `visibility: private` claims dropped server-side for
+    anyone who is not signed in as admin.
+
+    The `feed` band is unconditional and its `plugin:` key is a literal — both
+    are required, because PageWriter compares the "<?" count in the written
+    page against this template rendered with every field empty. See
+    sections/feed.html.twig for why the plugin name never comes from a field.
+
+    Placeholder figures and log entries below are meant to be edited in the
+    generated .php file; Add Page fields are single values and cannot hold a
+    list (ADR-004 §6, engine proposal E7). -#}
+{% extends 'starters/_base.html.twig' %}
+{% block content %}
+{%- set sections = [
+  {
+    type: 'hero',
+    kicker: project|default('') ?: 'R&D',
+    kicker_sub: period|default(''),
+    headline: title,
+    lede: summary|default('') ?: 'Two or three sentences on where this work stands.',
+    pills: [
+      {icon: 'database-check', title: 'Claims', text: 'read live from data/research/'},
+      {icon: 'branches', title: 'On the map', text: 'same four colours'},
+      {icon: 'lock', title: 'Private work', text: 'admin only, server-side'},
+    ],
+  },
+  {
+    type: 'stats',
+    rule: true,
+    pad: 'tight',
+    items: [
+      {figure: '—', label: 'Claims proven', note: 'edit these three in the page file'},
+      {figure: '—', label: 'Open questions'},
+      {figure: '—', label: 'Days in period'},
+    ],
+  },
+  {
+    type: 'feed',
+    plugin: 'research',
+    eyebrow: 'Live',
+    title: 'Claims',
+    text: 'Read from data/research/ on every page view. Add or change a claim by editing that JSON file — this page needs no rebuild.',
+  },
+  {
+    type: 'log',
+    eyebrow: 'Progress',
+    title: 'What happened',
+    items: [
+      {date: 'YYYY-MM-DD', title: 'First entry', text: 'Replace these entries in the page file.', tag: 'build'},
+      {date: 'YYYY-MM-DD', title: 'Second entry', text: 'Newest first reads best.'},
+    ],
+  },
+  {
+    type: 'prose',
+    eyebrow: 'Method',
+    title: 'How this was measured',
+    body: body_content|default('') ?: '<p>What was run, on what, and what would change the conclusion.</p>',
+  },
+  {
+    type: 'mindmap',
+    title: 'The same work, as a graph',
+    text: map_note|default('') ?: 'Every claim above is also a node on the site map, in the same four colours.',
+    link: {label: 'Open the site map', href: 'map.php'},
+  },
+] -%}
+<main class="ps-page">
+{% include 'sections/list.html.twig' with {sections: sections, root: root} only %}
+</main>
+{% endblock %}

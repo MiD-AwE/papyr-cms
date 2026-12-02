@@ -1,0 +1,80 @@
+{#- Starter: research (site-owned). Built from sections; no style block of its
+    own — sections/list.html.twig writes their CSS.
+
+    No PHP anywhere in this starter, so every band may be conditional: a page
+    with no recording and no pull quote simply has fewer bands. (Compare
+    rnd-report, whose `feed` band must be unconditional because it emits PHP.)
+
+    The claims table and the status cards carry placeholder rows: Add Page
+    fields are single values and cannot hold a list, so a list lives in the
+    generated .php file where you edit it directly. The four claim states are
+    MapTree::STATUS_COLORS and are the same colours the site map uses. -#}
+{% extends 'starters/_base.html.twig' %}
+{% block content %}
+{%- set sections = [
+  {
+    type: 'hero',
+    kicker: kicker|default('') ?: 'Research',
+    kicker_sub: authors|default(''),
+    headline: title,
+    lede: lede|default('') ?: 'The one sentence someone should leave with.',
+  },
+  {
+    type: 'prose',
+    width: 'prose',
+    eyebrow: 'Abstract',
+    body: abstract|default('') ?: '<p>What question this answers, how it was answered, and what the answer was.</p>',
+  },
+  {
+    type: 'status',
+    legend: true,
+    eyebrow: 'Claims',
+    title: 'What this work shows',
+    text: 'Four states, the same four the site map uses. Edit these cards in the page file.',
+    items: [
+      {claim: 'A claim the evidence supports.', status: 'proven', note: 'How it was tested, and how strongly.', updated: 'YYYY-MM-DD'},
+      {claim: 'A claim that holds only under conditions.', status: 'caution', note: 'Say which conditions.'},
+      {claim: 'A claim the evidence ruled out.', status: 'disproven'},
+      {claim: 'A question still open.', status: 'open', note: 'What would close it.'},
+    ],
+  },
+  {
+    type: 'table',
+    numeric: true,
+    eyebrow: 'Results',
+    title: 'Measurements',
+    caption: 'Replace these rows in the page file.',
+    columns: ['Condition', 'n', 'Result'],
+    rows: [['Baseline', '—', '—'], ['Treatment', '—', '—']],
+  },
+  {
+    type: 'prose',
+    width: 'prose',
+    eyebrow: 'Method',
+    title: 'How this was done',
+    body: method|default('') ?: '<p>Enough detail that someone else could run it again and disagree with you on the evidence rather than the setup.</p>',
+  },
+] -%}
+{%- if pullquote|default('') -%}
+{%- set sections = sections|merge([{type: 'quote', align: 'center', text: pullquote, cite: pullquote_cite|default('')}]) -%}
+{%- endif -%}
+{%- if media_id|default('') -%}
+{%- set sections = sections|merge([{
+  type: 'media',
+  eyebrow: 'Recording',
+  title: media_title|default('') ?: 'The talk',
+  items: [{provider: media_provider|default('youtube'), id: media_id, title: media_title|default('') ?: title, poster: media_poster|default(''), poster_alt: ''}],
+}]) -%}
+{%- endif -%}
+{%- if cta_href|default('') -%}
+{%- set sections = sections|merge([{
+  type: 'cta',
+  title: 'Go to the evidence',
+  text: 'The data, the scripts, or the longer write-up.',
+  button: {label: cta_label|default('') ?: 'Read the data', href: cta_href},
+}]) -%}
+{%- endif -%}
+<main class="ps-page">
+{% include 'sections/list.html.twig' with {sections: sections, root: root} only %}
+</main>
+{% endblock %}

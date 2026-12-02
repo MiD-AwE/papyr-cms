@@ -1,0 +1,7 @@
+{
+    "name": "shop",
+    "version": "1.0.0",
+    "requires": { "papyr": ">=0.2.0" },
+    "entry": "plugin.php",
+    "description": "Merch grid read from data/shop/products.json. Every card links out to the storefront that sells the item: no checkout script, no CDN dependency."
+}

@@ -1,0 +1,59 @@
+{#
+  Section: links — a grid of cards that each go somewhere else (site-owned).
+  This is the merch shop (ADR-004, Q5: link-out, no checkout script) and also
+  the "further reading" / "downloads" band: the shape is the same.
+
+  Why link-out and not an overlay checkout: Gumroad's overlay is a CDN script,
+  and TEMPLATES.md rule 10 forbids new CDN dependencies outright. A link-out
+  grid is the honest version — no JS, no third-party request, and the
+  storefront keeps every tax, shipping and payment concern on its own domain.
+
+  s: { eyebrow?, title?, text?,
+       items: [{title, href, text?, meta? (price, format, duration…),
+                badge?, image?: {src, alt}, cta?}],
+       new_tab? (true), min? (card min width, e.g. '15rem') }
+  Modifiers: tone, width, pad, align, overlap.
+#}
+{% import 'sections/_macros.html.twig' as m %}
+{% set items = s.items|default([])|filter(it => it.title|default('')) %}
+<section class="ps-links">
+  <div class="ps-in">
+{% if s.eyebrow|default('') %}
+    <p class="ps-eyebrow">{{ s.eyebrow }}</p>
+{% endif %}
+{% if s.title|default('') %}
+    <h2 class="ps-h2">{{ s.title }}</h2>
+{% endif %}
+{% if s.text|default('') %}
+    <p class="ps-sub">{{ s.text }}</p>
+{% endif %}
+{% if items is not empty %}
+    <ul class="ps-lk-grid"{% if s.min|default('') %} style="--ps-lk-min: {{ s.min|replace({'"': '', ';': '', ':': ''}) }}"{% endif %}>
+{% for item in items %}
+      <li class="ps-lk-card">
+        <a class="ps-lk-a" href="{{ m.href(item.href|default('#'), root) }}"{% if s.new_tab|default(false) %} target="_blank" rel="noopener noreferrer"{% endif %}>
+{% if item.image.src|default('') %}
+          <span class="ps-lk-shot"><img src="{{ m.href(item.image.src, root) }}" alt="{{ item.image.alt|default('') }}" loading="lazy" decoding="async" /></span>
+{% endif %}
+          <span class="ps-lk-body">
+{% if item.badge|default('') %}
+            <span class="ps-lk-badge">{{ item.badge }}</span>
+{% endif %}
+            <span class="ps-lk-t">{{ item.title }}</span>
+{% if item.text|default('') %}
+            <span class="ps-lk-x">{{ item.text }}</span>
+{% endif %}
+            <span class="ps-lk-foot">
+{% if item.meta|default('') %}
+              <span class="ps-lk-meta">{{ item.meta }}</span>
+{% endif %}
+              <span class="ps-lk-cta">{{ item.cta|default('') ?: 'View' }} {{ m.icon('arrow', 14) }}</span>
+            </span>
+          </span>
+        </a>
+      </li>
+{% endfor %}
+    </ul>
+{% endif %}
+  </div>
+</section>

@@ -1,0 +1,19 @@
+{
+    "label": "Text + embedded media",
+    "description": "A post built around one video or track: title, the player, then the writing. The player is a local facade — nothing is requested from YouTube or SoundCloud until a visitor clicks, which also keeps the page fast and the visitor untracked until they opt in.",
+    "fields": [
+        { "name": "title", "label": "Title", "type": "text", "required": true },
+        { "name": "meta_description", "label": "Meta description", "type": "textarea" },
+        { "name": "kicker", "label": "Kicker", "type": "text", "help": "Small line above the title." },
+        { "name": "lede", "label": "Lede", "type": "textarea" },
+        { "name": "media_provider", "label": "Provider", "type": "text", "default": "youtube", "help": "youtube or soundcloud. Anything else is skipped with a note in the page." },
+        { "name": "media_id", "label": "Media id", "type": "text", "help": "YouTube: the 11-character video id from the watch URL. SoundCloud: the numeric track id, or artist/track-name as it appears after soundcloud.com/" },
+        { "name": "media_title", "label": "Media title", "type": "text" },
+        { "name": "media_caption", "label": "Caption under the player", "type": "text" },
+        { "name": "media_poster", "label": "Poster image", "type": "url", "help": "Your own image (assets/img/…). Without one the player shows a themed placeholder — either way no third-party request is made." },
+        { "name": "media_poster_alt", "label": "Poster description", "type": "text" },
+        { "name": "body_content", "label": "Body", "type": "html", "help": "HTML. Written into the page as-is." },
+        { "name": "link_label", "label": "Closing button label", "type": "text" },
+        { "name": "link_href", "label": "Closing button link", "type": "url" }
+    ]
+}

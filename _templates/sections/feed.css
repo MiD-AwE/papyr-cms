@@ -1,0 +1,41 @@
+/* section: feed
+   The plugin behind this band emits the same ps-* markup the Twig sections do
+   and reads its CSS from these same _templates/sections/*.css files at request
+   time, so there is one block vocabulary with two renderers rather than two
+   parallel design systems.
+
+   This file therefore holds two things: the mount point, and the few classes
+   that only exist at request time (the blog's single-post view). They live
+   here rather than in the plugin folder so that restyling the feed is the same
+   job as restyling any other band. */
+.ps-feed-mount > :first-child { margin-top: 0; }
+.ps-feed-bad,
+.ps-feed-empty { font-family: var(--ps-mono); font-size: .78rem; line-height: 1.6; color: var(--ps-on-dim); border: 1px dashed var(--ps-on-line); border-radius: 8px; padding: .8rem 1rem; }
+.ps-feed-bad code { background: var(--ps-on-card); border-radius: 3px; padding: .05em .3em; }
+.ps-feed-empty a { color: var(--ps-on-accent); }
+/* the admin-only half of an empty state: a visitor is never told which file is
+   missing, and an admin never has to guess */
+.ps-feed-hint { display: block; margin-top: .4rem; color: var(--ps-on); opacity: .85; }
+
+/* ── blog: one post ─────────────────────────────────────────────────────────
+   The post view is reached as ?p=slug on the feed page, so it is a band inside
+   that page rather than a page of its own. A post's `palette` is applied to
+   .pb-post only — never :root — so a data file cannot restyle the nav or the
+   theme panel. */
+.pb-post { max-width: 44rem; margin-inline: auto; text-align: left; }
+.pb-back { font-family: var(--ps-mono); font-size: .7rem; text-transform: uppercase; letter-spacing: .16em; margin: 0 0 1.4rem; }
+.pb-meta { margin: 0 0 .5rem; display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .8rem; font-family: var(--ps-mono); font-size: .68rem; text-transform: uppercase; letter-spacing: .18em; }
+.pb-date { color: var(--ps-on-accent); font-variant-numeric: tabular-nums; }
+.pb-topic { color: var(--ps-on-dim); border: 1px solid var(--ps-on-line); border-radius: 999px; padding: .2rem .55rem; }
+.pb-title { font-family: var(--ps-display); font-weight: 700; line-height: 1.08; letter-spacing: -.015em; font-size: clamp(1.9rem, 4.6vw, 2.9rem); margin: 0 0 .8rem; color: var(--ps-on); }
+.pb-lede { font-family: var(--ps-display); font-size: clamp(1.05rem, 2vw, 1.25rem); line-height: 1.5; color: var(--ps-on); margin: 0 0 1.8rem; }
+.pb-body { border-top: 1px solid var(--ps-on-line); padding-top: 1.8rem; }
+.pb-fig { margin: 1.6rem 0; }
+.pb-fig img { display: block; width: 100%; height: auto; border-radius: 10px; border: 1px solid var(--ps-on-line); }
+.pb-fig figcaption { font-family: var(--ps-mono); font-size: .7rem; letter-spacing: .06em; text-transform: uppercase; color: var(--ps-on-dim); margin-top: .55rem; }
+.pb-body .ps-embed { margin: 1.6rem 0; }
+
+/* ── blog: the feed ─────────────────────────────────────────────────────────
+   Reuses the `log` section's list markup, so a post row and a progress-log
+   entry are the same object and need no second set of rules. */
+.pb-feed { text-align: left; }

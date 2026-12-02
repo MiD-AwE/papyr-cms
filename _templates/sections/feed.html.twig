@@ -1,0 +1,51 @@
+{#
+  Section: feed — the one band that renders at REQUEST time (site-owned).
+
+  Everything else in this kit is frozen when Add Page writes the file. A list
+  that grows — posts, products, research claims — cannot be, so this band hands
+  off to a plugin in _plugins/ that reads data/ on every page view. That is
+  what lets you add a post or a T-shirt by dropping in a JSON file, with no
+  agent and no page rebuild.
+
+  ── The plugin name is never taken from input ──────────────────────────────
+  Each branch below writes a literal papyr_plugin('…') call. A starter picks a
+  branch with a literal `plugin:` key; nothing an author types ever reaches the
+  PHP. This matters more than it looks: PageWriter neutralises "<?" in fields
+  but does not escape quotes, so interpolating a field into a PHP call would be
+  a code-injection hole that its "<?"-count check would not catch.
+
+  Two consequences for any starter using this band (see TEMPLATES.md §4.6):
+    · `plugin:` must be a literal in the starter, and the band must be
+      unconditional, or PageWriter refuses the page — it compares the "<?"
+      count against the same template rendered with every field empty.
+    · Options are not passed either. A plugin works out its own scope from the
+      page it is rendering on (the `research` plugin, for instance, looks for
+      data/research/{pageKey}.json), which keeps this seam free of arguments.
+
+  s: { plugin ('blog'|'shop'|'research'), eyebrow?, title?, text?, empty? }
+  Modifiers: tone, width, pad, align, overlap.
+#}
+<section class="ps-feed">
+  <div class="ps-in">
+{% if s.eyebrow|default('') %}
+    <p class="ps-eyebrow">{{ s.eyebrow }}</p>
+{% endif %}
+{% if s.title|default('') %}
+    <h2 class="ps-h2">{{ s.title }}</h2>
+{% endif %}
+{% if s.text|default('') %}
+    <p class="ps-sub">{{ s.text }}</p>
+{% endif %}
+    <div class="ps-feed-mount">
+{% if s.plugin|default('') == 'blog' %}
+<?php if (function_exists('papyr_plugin')) { papyr_plugin('blog'); } ?>
+{% elseif s.plugin|default('') == 'shop' %}
+<?php if (function_exists('papyr_plugin')) { papyr_plugin('shop'); } ?>
+{% elseif s.plugin|default('') == 'research' %}
+<?php if (function_exists('papyr_plugin')) { papyr_plugin('research'); } ?>
+{% else %}
+      <p class="ps-feed-bad">This band names no plugin. A starter must set a literal <code>plugin:</code> of <code>blog</code>, <code>shop</code> or <code>research</code>.</p>
+{% endif %}
+    </div>
+  </div>
+</section>

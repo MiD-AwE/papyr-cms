@@ -1,0 +1,7 @@
+{
+    "name": "research",
+    "version": "1.0.0",
+    "requires": { "papyr": ">=0.2.0" },
+    "entry": "plugin.php",
+    "description": "Research claims read from data/research/{pageKey}.json, coloured by the same four states MapTree uses. Private claims are dropped server-side for non-admins."
+}

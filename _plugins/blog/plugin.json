@@ -1,0 +1,7 @@
+{
+    "name": "blog",
+    "version": "1.0.0",
+    "requires": { "papyr": ">=0.2.0" },
+    "entry": "plugin.php",
+    "description": "JSON-driven blog: the feed from data/blog/, one post when the URL carries ?p=slug. Publishing is dropping a file in."
+}

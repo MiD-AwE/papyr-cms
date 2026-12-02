@@ -1,0 +1,21 @@
+{
+    "label": "Research presentation",
+    "description": "A finished piece of research, read top to bottom: abstract, claims with their four states, a results table, method, and one optional recording. Frozen when written — use “R&D progress report” instead for a page whose claims keep changing.",
+    "fields": [
+        { "name": "title", "label": "Title", "type": "text", "required": true },
+        { "name": "meta_description", "label": "Meta description", "type": "textarea" },
+        { "name": "kicker", "label": "Kicker", "type": "text", "help": "Small line above the title, e.g. the field or project." },
+        { "name": "authors", "label": "Authors / date", "type": "text", "help": "e.g. “Chuck · MiD-AwE · November 2026”." },
+        { "name": "lede", "label": "One-sentence finding", "type": "textarea", "help": "The single sentence someone should leave with." },
+        { "name": "abstract", "label": "Abstract", "type": "html", "help": "HTML. Written into the page as-is." },
+        { "name": "method", "label": "Method", "type": "html", "help": "HTML. What was done, on what, and what would change the conclusion." },
+        { "name": "pullquote", "label": "Pull quote", "type": "textarea", "help": "Optional. One line worth setting large." },
+        { "name": "pullquote_cite", "label": "Pull quote attribution", "type": "text" },
+        { "name": "media_provider", "label": "Recording: provider", "type": "text", "help": "youtube or soundcloud. Anything else is skipped with a note in the page." },
+        { "name": "media_id", "label": "Recording: id", "type": "text", "help": "YouTube: the 11-character video id. SoundCloud: the numeric track id, or artist/track-name." },
+        { "name": "media_title", "label": "Recording: title", "type": "text" },
+        { "name": "media_poster", "label": "Recording: poster image", "type": "url", "help": "Your own image (assets/img/…). Nothing loads from the provider until a visitor clicks." },
+        { "name": "cta_label", "label": "Closing button label", "type": "text", "default": "Read the data" },
+        { "name": "cta_href", "label": "Closing button link", "type": "url" }
+    ]
+}

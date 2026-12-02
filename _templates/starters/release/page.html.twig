@@ -1,0 +1,50 @@
+{#- Starter: release (site-owned). Class prefix: pr-
+
+    This is the worked example in TEMPLATES.md §3.4, built first and on its own
+    as proof the Add Page pipeline works end to end before anything is stacked
+    on it. It deliberately uses no sections: it is the shape of the simplest
+    useful starter, a single hand-styled page. -#}
+{% extends 'starters/_base.html.twig' %}
+{% import 'sections/_macros.html.twig' as m %}
+{% block content %}
+<main class="pr-page">
+  <div class="pr-grid">
+{% if cover_image|default('') %}
+    <figure class="pr-cover">
+      <img src="{{ m.href(cover_image, root) }}" alt="{{ cover_alt|default('') }}" loading="eager" decoding="async" />
+    </figure>
+{% endif %}
+    <header class="pr-head">
+{% if kicker|default('') %}
+      <p class="pr-kicker">{{ kicker }}</p>
+{% endif %}
+      <h1>{{ title }}</h1>
+{% if summary|default('') %}
+      <p class="pr-summary">{{ summary }}</p>
+{% endif %}
+{% if link_href|default('') %}
+      <p><a class="pr-btn" href="{{ m.href(link_href, root) }}">{{ link_label|default('Listen') }} {{ m.icon('arrow', 16) }}</a></p>
+{% endif %}
+    </header>
+  </div>
+  <div class="pr-body">
+{{ (body_content|default('') ?: '<p>Notes about this release.</p>')|raw }}
+  </div>
+</main>
+{% endblock %}
+{% block style %}
+<style>
+  .pr-page { font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; max-width: 960px; margin: 0 auto; padding: clamp(2rem, 5vw, 4rem) 1.25rem 4rem; color: var(--text, #e8edf2); }
+  .pr-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: clamp(1.5rem, 4vw, 3rem); align-items: center; }
+  .pr-grid:has(> :only-child) { grid-template-columns: 1fr; }
+  .pr-cover { margin: 0; }
+  .pr-cover img { width: 100%; height: auto; border-radius: 6px; border: 1px solid var(--border-bright, rgba(120,150,170,.3)); }
+  .pr-kicker { color: var(--accent2, #e0672a); text-transform: uppercase; letter-spacing: .2em; font-size: .75rem; margin: 0 0 .5rem; }
+  .pr-head h1 { color: var(--accent, #2bb8d6); font-size: clamp(2rem, 5vw, 3rem); line-height: 1.05; margin: 0 0 1rem; }
+  .pr-summary { color: var(--text-dim, #9fb0bd); line-height: 1.6; margin: 0 0 1.4rem; }
+  .pr-btn { display: inline-flex; gap: .5rem; align-items: center; padding: .6rem 1.1rem; border-radius: 4px; background: var(--accent, #2bb8d6); color: var(--bg-deep, #0a0e14); text-decoration: none; font-weight: 700; }
+  .pr-body { margin-top: 2.5rem; line-height: 1.75; border-top: 1px solid var(--border, rgba(120,150,170,.22)); padding-top: 2rem; }
+  .pr-body a { color: var(--accent, #2bb8d6); }
+  @media (max-width: 720px) { .pr-grid { grid-template-columns: 1fr; } }
+</style>
+{% endblock %}

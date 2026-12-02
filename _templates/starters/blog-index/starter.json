@@ -1,0 +1,10 @@
+{
+    "label": "Blog",
+    "description": "One page that is both the feed and the post viewer: it lists data/blog/index.json, and shows a single post when the URL carries ?p=slug. Publishing is dropping a JSON file into data/blog/posts/ — no agent, no page rebuild, nothing to lay out again.",
+    "fields": [
+        { "name": "title", "label": "Page title", "type": "text", "required": true, "help": "Shown on the feed. A post's own title replaces it on a post view." },
+        { "name": "meta_description", "label": "Meta description", "type": "textarea" },
+        { "name": "kicker", "label": "Kicker", "type": "text", "help": "Small line above the title on the feed." },
+        { "name": "intro", "label": "Intro", "type": "textarea", "help": "One or two sentences above the feed." }
+    ]
+}

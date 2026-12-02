@@ -1,0 +1,66 @@
+{#
+  Section: status — research claims, each carrying one of four states
+  (site-owned). The four states and their colours are not a design choice made
+  here: they are `MapTree::STATUS_COLORS` (ADR-002 §6.6), the vocabulary the 3D
+  site map already uses for provider nodes and deliberately never re-themes. A
+  claim is therefore the same colour on its report page and as a node on
+  map.php, which is the whole point of the R&D integration (ADR-004 §4).
+
+  s: { eyebrow?, title?, text?,
+       items: [{claim, status ('proven'|'caution'|'disproven'|'open'),
+                note?, updated?, evidence?: {label, href}, private? (true)}],
+       legend? (true — print the four states above the cards) }
+
+  `private: true` only *marks* a card here (a generated page is a static file;
+  it cannot check who is reading). Private research belongs in
+  data/research/{topic}.json behind the `research` plugin, which drops private
+  items server-side for anyone who is not signed in as admin.
+  Modifiers: tone, width, pad, align, overlap.
+#}
+{% import 'sections/_macros.html.twig' as m %}
+{% set states = ['proven', 'caution', 'disproven', 'open'] %}
+{% set items = s.items|default([])|filter(it => it.claim|default('')) %}
+<section class="ps-status">
+  <div class="ps-in">
+{% if s.eyebrow|default('') %}
+    <p class="ps-eyebrow">{{ s.eyebrow }}</p>
+{% endif %}
+{% if s.title|default('') %}
+    <h2 class="ps-h2">{{ s.title }}</h2>
+{% endif %}
+{% if s.text|default('') %}
+    <p class="ps-sub">{{ s.text }}</p>
+{% endif %}
+{% if s.legend|default(false) %}
+    <ul class="ps-st-legend">
+{% for st in states %}
+      <li><span class="ps-st-dot ps-st-dot--{{ st }}"></span>{{ st }}</li>
+{% endfor %}
+    </ul>
+{% endif %}
+{% if items is not empty %}
+    <ul class="ps-st-grid">
+{% for item in items %}
+{% set st = item.status|default('open') in states ? item.status : 'open' %}
+      <li class="ps-st-card ps-st-card--{{ st }}">
+        <p class="ps-st-head"><span class="ps-st-dot ps-st-dot--{{ st }}"></span><span class="ps-st-state">{{ st }}</span>{% if item.private|default(false) %}<span class="ps-st-private">{{ m.icon('lock', 13) }} internal</span>{% endif %}</p>
+        <h3 class="ps-st-claim">{{ item.claim }}</h3>
+{% if item.note|default('') %}
+        <p class="ps-st-note">{{ item.note }}</p>
+{% endif %}
+{% if item.updated|default('') or item.evidence.label|default('') %}
+        <p class="ps-st-foot">
+{% if item.updated|default('') %}
+          <span class="ps-st-when">{{ item.updated }}</span>
+{% endif %}
+{% if item.evidence.label|default('') %}
+          <a class="ps-link" href="{{ m.href(item.evidence.href|default('#'), root) }}">{{ item.evidence.label }}</a>
+{% endif %}
+        </p>
+{% endif %}
+      </li>
+{% endfor %}
+    </ul>
+{% endif %}
+  </div>
+</section>

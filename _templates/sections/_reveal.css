@@ -1,0 +1,9 @@
+/* section modifier: reveal — opt-in scroll entrance, driven by GSAP
+   ScrollTrigger (vendored in assets/gsap/). The start state lives here rather
+   than in JS so a band is never left invisible if the script fails to load:
+   .ps-reveal only hides itself once JS has set data-ps-reveal="armed". */
+.ps-reveal[data-ps-reveal="armed"] > section > .ps-in { opacity: 0; transform: translateY(1.75rem); }
+.ps-reveal > section > .ps-in { will-change: opacity, transform; }
+@media (prefers-reduced-motion: reduce) {
+  .ps-reveal[data-ps-reveal="armed"] > section > .ps-in { opacity: 1; transform: none; }
+}

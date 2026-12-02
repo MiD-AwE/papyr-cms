@@ -1,0 +1,199 @@
+/* Papyr sections — shared palette and the band/modifier system (site-owned).
+   This file replaces the engine's sections/_base.css for this site. It keeps
+   every variable the engine sections (hero, cards, features, cta) read, with
+   the same values, and adds the slot modifiers list.html.twig emits.
+
+   Colours derive from the theme tokens, with literal fallbacks so a page still
+   renders if the engine (and its tokens) is gone.
+
+   ── Why the two layers ──────────────────────────────────────────────────────
+   Raw colours are named --ps-c-*. Role names (--ps-ink, --ps-text,
+   --ps-band-bg, --ps-band-ink…) are what section CSS actually reads, and each
+   tone class below remaps the role names onto a different pair of raw colours.
+   That is the whole trick: a section never decides whether it is light or
+   dark, so ink-on-background contrast can never be got wrong, and the engine's
+   four sections get tones for free without their CSS being touched. */
+:root {
+  /* raw colours (never read directly by a section) */
+  --ps-c-accent:  var(--accent, #2bb8d6);
+  --ps-c-accent2: var(--accent2, #e0672a);
+  --ps-lh: var(--bg-h, 205);
+  --ps-ls: var(--bg-s, 18%);
+  --ps-c-dark:        var(--bg-deep, #0a0e14);
+  --ps-c-on-dark:     var(--text, #e8edf2);
+  --ps-c-on-dark-dim: var(--text-dim, #9fb0bd);
+  --ps-c-card-dark:   hsl(var(--ps-lh) calc(var(--ps-ls) * 1.1) 14%);
+  --ps-c-line-dark:   var(--border-bright, rgba(120, 150, 170, .3));
+  --ps-c-light:       hsl(var(--ps-lh) calc(var(--ps-ls) * .5) 96%);
+  --ps-c-light-2:     hsl(var(--ps-lh) calc(var(--ps-ls) * .5) 93%);
+  --ps-c-card-light:  hsl(var(--ps-lh) calc(var(--ps-ls) * .4) 99%);
+  --ps-c-line-light:  hsl(var(--ps-lh) var(--ps-ls) 88%);
+  --ps-c-on-light:    hsl(var(--ps-lh) calc(var(--ps-ls) * .8) 16%);
+  --ps-c-on-light-dim: hsl(var(--ps-lh) calc(var(--ps-ls) * .6) 36%);
+  /* the accent hue at a lightness that reads on the light bands */
+  --ps-c-accent-deep: hsl(var(--accent-h, 194) var(--accent-s, 100%) 34%);
+
+  /* role names — the defaults the engine ships, so a section rendered without
+     a slot (an older page, or a hand-written include) looks unchanged */
+  --ps-accent:     var(--ps-c-accent);
+  --ps-accent2:    var(--ps-c-accent2);
+  --ps-ink:        var(--ps-c-dark);
+  --ps-text:       var(--ps-c-on-dark);
+  --ps-dim:        var(--ps-c-on-dark-dim);
+  --ps-accent-deep: var(--ps-c-accent-deep);
+  --ps-band-bg:    var(--ps-c-light);
+  --ps-band-alt:   var(--ps-c-light-2);
+  --ps-card-bg:    var(--ps-c-card-light);
+  --ps-band-line:  var(--ps-c-line-light);
+  --ps-band-ink:   var(--ps-c-on-light);
+  --ps-band-text:  var(--ps-c-on-light-dim);
+
+  --ps-display: 'Rajdhani', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --ps-mono:    'Inconsolata', ui-monospace, 'SFMono-Regular', Menlo, monospace;
+
+  /* fixed status colours — the same four MapTree::STATUS_COLORS uses, so a
+     claim is the same colour on its report page and on the 3D site map.
+     Deliberately never re-themed (ADR-002 §6.6). */
+  --ps-st-proven:    hsl(149 57% 55%);
+  --ps-st-caution:   hsl(40 90% 62%);
+  --ps-st-disproven: hsl(5 80% 66%);
+  --ps-st-open:      hsl(200 70% 70%);
+}
+
+/* ── slots ──────────────────────────────────────────────────────────────────
+   list.html.twig wraps every section in one .ps-slot carrying the modifiers.
+   The slot owns the background; the section inside is transparent, so a tone
+   applies to engine and site sections alike. */
+.ps-slot { position: relative; box-sizing: border-box; color: var(--ps-on); }
+.ps-slot *, .ps-slot *::before, .ps-slot *::after { box-sizing: border-box; }
+.ps-slot > section { background: transparent; }
+.ps-slot > section > .ps-in { max-width: var(--ps-measure, 1240px); margin-inline: auto; }
+
+/* ── tone: background + its matching ink, always defined as a pair ───────── */
+.ps-t-ink {
+  background: var(--ps-c-dark);
+  --ps-on: var(--ps-c-on-dark); --ps-on-dim: var(--ps-c-on-dark-dim);
+  --ps-on-accent: var(--ps-c-accent); --ps-on-line: var(--ps-c-line-dark);
+  --ps-on-card: var(--ps-c-card-dark);
+  --ps-ink: var(--ps-c-dark);       --ps-text: var(--ps-c-on-dark);
+  --ps-dim: var(--ps-c-on-dark-dim); --ps-accent-deep: var(--ps-c-accent);
+  --ps-band-bg: var(--ps-c-dark);   --ps-band-alt: var(--ps-c-dark);
+  --ps-card-bg: var(--ps-c-card-dark); --ps-band-line: var(--ps-c-line-dark);
+  --ps-band-ink: var(--ps-c-on-dark); --ps-band-text: var(--ps-c-on-dark-dim);
+}
+.ps-t-band {
+  background: var(--ps-c-light);
+  --ps-on: var(--ps-c-on-light); --ps-on-dim: var(--ps-c-on-light-dim);
+  --ps-on-accent: var(--ps-c-accent-deep); --ps-on-line: var(--ps-c-line-light);
+  --ps-on-card: var(--ps-c-card-light);
+  --ps-ink: var(--ps-c-light);      --ps-text: var(--ps-c-on-light);
+  --ps-dim: var(--ps-c-on-light-dim); --ps-accent: var(--ps-c-accent-deep);
+  --ps-band-bg: var(--ps-c-light);  --ps-band-alt: var(--ps-c-light);
+  --ps-card-bg: var(--ps-c-card-light); --ps-band-line: var(--ps-c-line-light);
+  --ps-band-ink: var(--ps-c-on-light); --ps-band-text: var(--ps-c-on-light-dim);
+}
+.ps-t-alt {
+  background: var(--ps-c-light-2);
+  --ps-on: var(--ps-c-on-light); --ps-on-dim: var(--ps-c-on-light-dim);
+  --ps-on-accent: var(--ps-c-accent-deep); --ps-on-line: var(--ps-c-line-light);
+  --ps-on-card: var(--ps-c-card-light);
+  --ps-ink: var(--ps-c-light-2);    --ps-text: var(--ps-c-on-light);
+  --ps-dim: var(--ps-c-on-light-dim); --ps-accent: var(--ps-c-accent-deep);
+  --ps-band-bg: var(--ps-c-light-2); --ps-band-alt: var(--ps-c-light-2);
+  --ps-card-bg: var(--ps-c-card-light); --ps-band-line: var(--ps-c-line-light);
+  --ps-band-ink: var(--ps-c-on-light); --ps-band-text: var(--ps-c-on-light-dim);
+}
+/* accent is a light cyan by default: ink on it is the dark colour, not white */
+.ps-t-accent {
+  background: var(--ps-c-accent);
+  --ps-on: var(--ps-c-dark); --ps-on-dim: var(--ps-c-dark);
+  --ps-on-accent: var(--ps-c-dark); --ps-on-line: rgba(0, 0, 0, .25);
+  --ps-on-card: rgba(255, 255, 255, .5);
+  --ps-ink: var(--ps-c-accent);     --ps-text: var(--ps-c-dark);
+  --ps-dim: var(--ps-c-dark);       --ps-accent: var(--ps-c-dark);
+  --ps-band-bg: transparent;        --ps-band-alt: transparent;
+  --ps-card-bg: rgba(255, 255, 255, .5); --ps-band-line: rgba(0, 0, 0, .25);
+  --ps-band-ink: var(--ps-c-dark);  --ps-band-text: var(--ps-c-dark);
+}
+/* bare: no band of its own — inherits whatever the page body is */
+.ps-t-bare {
+  background: transparent;
+  --ps-on: var(--text, #e8edf2); --ps-on-dim: var(--text-dim, #9fb0bd);
+  --ps-on-accent: var(--ps-c-accent); --ps-on-line: var(--border, rgba(120, 150, 170, .22));
+  --ps-on-card: var(--card-bg, rgba(255, 255, 255, .04));
+  --ps-ink: transparent;            --ps-text: var(--text, #e8edf2);
+  --ps-dim: var(--text-dim, #9fb0bd); --ps-accent-deep: var(--ps-c-accent);
+  --ps-band-bg: transparent;        --ps-band-alt: transparent;
+  --ps-card-bg: var(--card-bg, rgba(255, 255, 255, .04));
+  --ps-band-line: var(--border, rgba(120, 150, 170, .22));
+  --ps-band-ink: var(--text, #e8edf2); --ps-band-text: var(--text-dim, #9fb0bd);
+}
+
+/* ── width: the inner measure ───────────────────────────────────────────────
+   Applies to site sections (they put their content in .ps-in). The engine's
+   four set their own max-width, so width is a no-op on those. */
+.ps-w-prose   { --ps-measure: 44rem; }
+.ps-w-content { --ps-measure: 1240px; }
+.ps-w-wide    { --ps-measure: 1600px; }
+.ps-w-full    { --ps-measure: none; }
+
+/* ── pad: vertical rhythm ───────────────────────────────────────────────────
+   Set on the slot's child so the engine's four sections, which carry their own
+   padding, are overridden rather than doubled. The amount travels as a custom
+   property rather than a padding declaration so the phone rule at the bottom
+   can raise it to a floor without having to know which pad class won. */
+.ps-slot             { --ps-pad: clamp(2.5rem, 5vw, 4rem); }
+.ps-p-none           { --ps-pad: 0rem; }
+.ps-p-tight          { --ps-pad: clamp(1.25rem, 2.6vw, 2rem); }
+.ps-p-normal         { --ps-pad: clamp(2.5rem, 5vw, 4rem); }
+.ps-p-loose          { --ps-pad: clamp(4rem, 9vw, 7.5rem); }
+.ps-slot > section   { padding: var(--ps-pad) clamp(1.25rem, 5vw, 4rem); }
+.ps-w-full.ps-p-none > section { padding-inline: 0; }
+
+/* Below 640px nav.php swaps the sidebar for a 42px hamburger pinned at
+   top: 10px; left: 10px. Without a floor here, the first band's own padding
+   decides whether its first line lands underneath that button — and `tight`
+   does not clear it. max() keeps `loose` loose. */
+@media (max-width: 640px) {
+  .ps-slot:first-child > section { padding-top: max(4.25rem, var(--ps-pad)); }
+}
+
+/* ── align ────────────────────────────────────────────────────────────────── */
+.ps-a-center > section > .ps-in { text-align: center; }
+.ps-a-center .ps-measured { margin-inline: auto; }
+
+/* ── flip: reverse any two-column section ────────────────────────────────── */
+.ps-two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(1.5rem, 4vw, 3.5rem); align-items: center; }
+.ps-flip .ps-two > :first-child { order: 2; }
+@media (max-width: 860px) {
+  .ps-two { grid-template-columns: 1fr; }
+  .ps-flip .ps-two > :first-child { order: 0; }
+}
+
+/* ── overlap: a band pulls up over the one above ──────────────────────────── */
+.ps-overlap {
+  margin-top: clamp(-5.5rem, -7vw, -2.5rem);
+  width: min(100% - 2.5rem, 1400px);
+  margin-inline: auto;
+  border-radius: 14px;
+  z-index: 1;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, .35);
+  overflow: hidden;
+}
+.ps-overlap + .ps-slot:not(.ps-overlap) { padding-top: 1rem; }
+
+/* ── shared text styles every site section can rely on ───────────────────── */
+.ps-eyebrow { font-family: var(--ps-mono); text-transform: uppercase; letter-spacing: .24em; font-size: .68rem; color: var(--ps-on-dim); margin: 0 0 .6rem; }
+.ps-h2 { font-family: var(--ps-display); font-weight: 700; text-transform: uppercase; letter-spacing: -.01em; line-height: 1.05; font-size: clamp(1.5rem, 3.4vw, 2.3rem); margin: 0 0 .9rem; color: var(--ps-on); }
+.ps-sub { font-family: var(--ps-display); font-size: clamp(1rem, 1.6vw, 1.12rem); line-height: 1.55; color: var(--ps-on-dim); margin: 0 0 1.4rem; max-width: 52ch; }
+.ps-a-center .ps-sub { max-width: 56ch; margin-inline: auto; }
+.ps-link { color: var(--ps-on-accent); text-decoration: none; border-bottom: 1px solid currentColor; }
+
+/* buttons: cta.css defines .ps-btn for the dark band; these keep it correct in
+   every tone, because the colours come from the slot's role names */
+.ps-slot .ps-btn { background: var(--ps-on-accent); color: var(--ps-ink); border-color: var(--ps-on-accent); }
+.ps-slot .ps-btn--ghost { background: transparent; color: var(--ps-on); border-color: var(--ps-on-dim); }
+
+@media (prefers-reduced-motion: reduce) {
+  .ps-slot *, .ps-slot *::before, .ps-slot *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; }
+}

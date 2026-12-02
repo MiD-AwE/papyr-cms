@@ -1,0 +1,17 @@
+/* section: steps */
+.ps-steps-list { list-style: none; margin: 0; padding: 0; display: grid; gap: clamp(1.1rem, 2.6vw, 2rem); counter-reset: ps-step; }
+.ps-steps-list--row { grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); }
+.ps-step { position: relative; }
+.ps-step-n { display: inline-flex; align-items: center; justify-content: center; width: 2.4rem; height: 2.4rem; border-radius: 50%; border: 1px solid var(--ps-on-accent); color: var(--ps-on-accent); font-family: var(--ps-mono); font-size: .9rem; font-weight: 700; margin-bottom: .75rem; }
+.ps-step-t { font-family: var(--ps-display); font-weight: 700; text-transform: uppercase; letter-spacing: .05em; font-size: .95rem; line-height: 1.25; color: var(--ps-on); margin: 0 0 .4rem; }
+.ps-step-x { font-family: var(--ps-display); font-size: .92rem; line-height: 1.55; color: var(--ps-on-dim); margin: 0; }
+/* the row layout gets a connecting rule between the markers */
+@media (min-width: 760px) {
+  .ps-steps-list--row .ps-step:not(:last-child)::after { content: ''; position: absolute; top: 1.2rem; left: 2.9rem; right: calc(-1 * clamp(1.1rem, 2.6vw, 2rem) - .5rem); border-top: 1px dashed var(--ps-on-line); }
+}
+/* the column layout is a timeline: one rule down the left, markers on it */
+.ps-steps-list--column { gap: 0; }
+.ps-steps-list--column .ps-step { display: grid; grid-template-columns: 2.4rem minmax(0, 1fr); gap: 0 1.1rem; padding-bottom: clamp(1.25rem, 3vw, 2.25rem); }
+.ps-steps-list--column .ps-step-n { grid-row: span 3; margin-bottom: 0; }
+.ps-steps-list--column .ps-step:not(:last-child)::before { content: ''; position: absolute; top: 2.7rem; bottom: .3rem; left: 1.2rem; border-left: 1px solid var(--ps-on-line); }
+.ps-steps-list--column .ps-step-t { align-self: center; }

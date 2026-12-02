@@ -1,0 +1,33 @@
+/* section: status
+   The four --ps-st-* colours are declared in _base.css and mirror
+   MapTree::STATUS_COLORS exactly. Do not re-theme them: a claim's colour is
+   its meaning, and it has to match the node on map.php. */
+.ps-st-legend { list-style: none; display: flex; flex-wrap: wrap; gap: .4rem 1.1rem; margin: 0 0 1.5rem; padding: 0; font-family: var(--ps-mono); font-size: .68rem; text-transform: uppercase; letter-spacing: .16em; color: var(--ps-on-dim); }
+.ps-a-center .ps-st-legend { justify-content: center; }
+.ps-st-legend li { display: inline-flex; align-items: center; gap: .45rem; }
+.ps-st-dot { width: .6rem; height: .6rem; border-radius: 50%; flex: 0 0 auto; background: var(--ps-st-open); }
+.ps-st-dot--proven    { background: var(--ps-st-proven); }
+.ps-st-dot--caution   { background: var(--ps-st-caution); }
+.ps-st-dot--disproven { background: var(--ps-st-disproven); }
+.ps-st-dot--open      { background: var(--ps-st-open); }
+
+.ps-st-grid { list-style: none; margin: 0; padding: 0; display: grid; gap: clamp(.75rem, 2vw, 1.15rem); grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); text-align: left; }
+.ps-st-card { --ps-st: var(--ps-st-open); background: var(--ps-on-card); border: 1px solid var(--ps-on-line); border-top: 3px solid var(--ps-st); border-radius: 10px; padding: 1rem 1.1rem 1.1rem; display: grid; gap: .5rem; align-content: start; }
+.ps-st-card--proven    { --ps-st: var(--ps-st-proven); }
+.ps-st-card--caution   { --ps-st: var(--ps-st-caution); }
+.ps-st-card--disproven { --ps-st: var(--ps-st-disproven); }
+.ps-st-card--open      { --ps-st: var(--ps-st-open); }
+.ps-st-card .ps-st-dot { background: var(--ps-st); }
+.ps-st-head { margin: 0; display: flex; align-items: center; gap: .45rem; font-family: var(--ps-mono); font-size: .64rem; text-transform: uppercase; letter-spacing: .18em; color: var(--ps-on-dim); }
+.ps-st-state { color: var(--ps-on); }
+.ps-st-private { display: inline-flex; align-items: center; gap: .25rem; margin-left: auto; color: var(--ps-on-dim); }
+.ps-st-claim { margin: 0; font-family: var(--ps-display); font-weight: 700; font-size: 1.02rem; line-height: 1.3; color: var(--ps-on); }
+.ps-st-note { margin: 0; font-family: var(--ps-display); font-size: .9rem; line-height: 1.55; color: var(--ps-on-dim); }
+/* the research plugin renders the same cards at request time, and adds one
+   header line for the topic's own "updated" date and intro */
+.ps-rs-head { margin: 0 0 1.1rem; display: grid; gap: .3rem; text-align: left; }
+.ps-rs-when { font-family: var(--ps-mono); font-size: .66rem; text-transform: uppercase; letter-spacing: .18em; color: var(--ps-on-dim); }
+.ps-rs-topic { color: var(--ps-on-accent); }
+.ps-rs-intro { font-family: var(--ps-display); font-size: .98rem; line-height: 1.6; color: var(--ps-on-dim); max-width: 62ch; }
+.ps-st-foot { margin: .15rem 0 0; display: flex; flex-wrap: wrap; gap: .3rem .9rem; align-items: baseline; font-family: var(--ps-mono); font-size: .68rem; letter-spacing: .08em; }
+.ps-st-when { color: var(--ps-on-dim); font-variant-numeric: tabular-nums; }

@@ -1,0 +1,49 @@
+{#
+  Section: log — dated entries down the page: a progress log, a changelog, a
+  lab notebook (site-owned).
+
+  s: { eyebrow?, title?, text?,
+       items: [{date, title, text?, body? (html), tag?, href?}] }
+  Dates are written as typed (no parsing, no reformatting) so "2026-11-30",
+  "Week 12" and "Sprint 4" all work.
+  Modifiers: tone, width, pad, align, overlap.
+#}
+{% import 'sections/_macros.html.twig' as m %}
+{% set items = s.items|default([])|filter(it => it.title|default('') or it.date|default('')) %}
+<section class="ps-log">
+  <div class="ps-in">
+{% if s.eyebrow|default('') %}
+    <p class="ps-eyebrow">{{ s.eyebrow }}</p>
+{% endif %}
+{% if s.title|default('') %}
+    <h2 class="ps-h2">{{ s.title }}</h2>
+{% endif %}
+{% if s.text|default('') %}
+    <p class="ps-sub">{{ s.text }}</p>
+{% endif %}
+{% if items is not empty %}
+    <ol class="ps-log-list">
+{% for item in items %}
+      <li class="ps-log-item">
+        <p class="ps-log-when"><span class="ps-log-date">{{ item.date|default('') }}</span>{% if item.tag|default('') %}<span class="ps-log-tag">{{ item.tag }}</span>{% endif %}</p>
+        <div class="ps-log-body">
+          <h3 class="ps-log-t">
+{% if item.href|default('') %}
+            <a href="{{ m.href(item.href, root) }}">{{ item.title|default('') }}</a>
+{% else %}
+            {{ item.title|default('') }}
+{% endif %}
+          </h3>
+{% if item.text|default('') %}
+          <p class="ps-log-x">{{ item.text }}</p>
+{% endif %}
+{% if item.body|default('') %}
+          <div class="ps-log-rich">{{ item.body|raw }}</div>
+{% endif %}
+        </div>
+      </li>
+{% endfor %}
+    </ol>
+{% endif %}
+  </div>
+</section>

@@ -1,0 +1,49 @@
+{#- Starter: media-post (site-owned). Built from sections; no style block of
+    its own — sections/list.html.twig writes their CSS.
+
+    The provider/id pair goes through sections/_embed.html.twig, which
+    validates both against a fixed allowlist and builds the player URL itself.
+    An author never gets to paste an <iframe>: m.href() guards URL schemes but
+    not hosts, and PageWriter neutralises "<?" but not "<iframe>", so a
+    free-text embed field would be arbitrary third-party HTML on the page. -#}
+{% extends 'starters/_base.html.twig' %}
+{% block content %}
+{%- set sections = [
+  {
+    type: 'hero',
+    pad: 'tight',
+    kicker: kicker|default(''),
+    headline: title,
+    lede: lede|default(''),
+  },
+] -%}
+{%- if media_id|default('') -%}
+{%- set sections = sections|merge([{
+  type: 'media',
+  width: 'content',
+  items: [{
+    provider: media_provider|default('') ?: 'youtube',
+    id: media_id,
+    title: media_title|default('') ?: title,
+    caption: media_caption|default(''),
+    poster: media_poster|default(''),
+    poster_alt: media_poster_alt|default(''),
+  }],
+}]) -%}
+{%- endif -%}
+{%- set sections = sections|merge([{
+  type: 'prose',
+  width: 'prose',
+  body: body_content|default('') ?: '<p>Write the post here.</p>',
+}]) -%}
+{%- if link_href|default('') -%}
+{%- set sections = sections|merge([{
+  type: 'cta',
+  title: link_label|default('') ?: 'More like this',
+  button: {label: link_label|default('') ?: 'Go', href: link_href},
+}]) -%}
+{%- endif -%}
+<main class="ps-page">
+{% include 'sections/list.html.twig' with {sections: sections, root: root} only %}
+</main>
+{% endblock %}

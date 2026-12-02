@@ -1,0 +1,40 @@
+{#
+  Section: gallery — a grid of images (site-owned). No JS and no lightbox: each
+  tile is a plain link to the full-size file, which works with JS off, works
+  from a right-click, and costs nothing.
+
+  s: { eyebrow?, title?, text?,
+       items: [{src, alt?, caption?, href? (defaults to src), width?, height?}],
+       shape? ('square'|'wide'|'tall'|'natural'), min? (tile min width, e.g. '14rem') }
+  Modifiers: tone, width, pad, align, overlap.
+#}
+{% import 'sections/_macros.html.twig' as m %}
+{% set items = s.items|default([])|filter(it => it.src|default('')) %}
+{% set shape = s.shape|default('square') in ['square', 'wide', 'tall', 'natural'] ? s.shape|default('square') : 'square' %}
+<section class="ps-gal">
+  <div class="ps-in">
+{% if s.eyebrow|default('') %}
+    <p class="ps-eyebrow">{{ s.eyebrow }}</p>
+{% endif %}
+{% if s.title|default('') %}
+    <h2 class="ps-h2">{{ s.title }}</h2>
+{% endif %}
+{% if s.text|default('') %}
+    <p class="ps-sub">{{ s.text }}</p>
+{% endif %}
+{% if items is not empty %}
+    <ul class="ps-gal-grid ps-gal-grid--{{ shape }}"{% if s.min|default('') %} style="--ps-gal-min: {{ s.min|default('')|replace({'"': '', ';': '', ':': ''}) }}"{% endif %}>
+{% for item in items %}
+      <li class="ps-gal-cell">
+        <a class="ps-gal-link" href="{{ m.href(item.href|default('') ?: item.src, root) }}">
+          <img src="{{ m.href(item.src, root) }}" alt="{{ item.alt|default('') }}"{% if item.width|default(0) %} width="{{ item.width }}"{% endif %}{% if item.height|default(0) %} height="{{ item.height }}"{% endif %} loading="lazy" decoding="async" />
+{% if item.caption|default('') %}
+          <span class="ps-gal-cap">{{ item.caption }}</span>
+{% endif %}
+        </a>
+      </li>
+{% endfor %}
+    </ul>
+{% endif %}
+  </div>
+</section>

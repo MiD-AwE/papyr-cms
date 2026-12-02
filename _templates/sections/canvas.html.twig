@@ -1,0 +1,68 @@
+{#
+  Section: canvas — a band with an animated WebGL background behind a scrim,
+  copy on top (site-owned). This is the only section that loads Three.js.
+
+  The budget, decided in ADR-004 Q3: decoration, one instance, opt-in. Reasons
+  it is kept this tight:
+    · assets/vanta/three.min.js is ~615 KB before any effect file.
+    · Two copies of Three.js exist in this tree (here and the site-map
+      plugin's) and both claim window.THREE; canvas.js therefore reuses an
+      already-loaded THREE instead of adding a second.
+    · canvas.js initialises only the FIRST canvas band on a page. Any further
+      one keeps its static gradient. The cap is enforced in code, not asked
+      for politely in a comment.
+    · Nothing animates for a visitor who asked for reduced motion.
+  Copy never sits directly on the moving pixels: it is always in .ps-cv-copy
+  over a scrim, so contrast does not depend on which frame you screenshot.
+
+  s: { effect? (see the allowlist below), eyebrow?, kicker?, headline?
+       (newline = line break; the last line takes the accent), text?,
+       button?: {label, href}, secondary?: {label, href},
+       height? ('band'|'tall'|'screen'), still? (true — draw the gradient, load no JS) }
+  Modifiers: tone (ink is the only one that reads well), width, pad, align, overlap.
+#}
+{% import 'sections/_macros.html.twig' as m %}
+{#- The Vanta effects this site can actually run. assets/vanta/ also ships
+    vanta.topology.min.js and vanta.trunk.min.js, but those two are built on
+    p5.js, which is not vendored here — they are left out rather than left to
+    fail silently at runtime. Everything below is a Three.js effect. -#}
+{% set effects = ['birds', 'cells', 'clouds', 'clouds2', 'dots', 'fog', 'globe', 'halo', 'net', 'rings', 'waves'] %}
+{% set fx = s.effect|default('') in effects ? s.effect : 'waves' %}
+{% set height = s.height|default('band') in ['band', 'tall', 'screen'] ? s.height|default('band') : 'band' %}
+{% set lines = s.headline|default('')|split("\n")|map(l => l|trim)|filter(l => l != '') %}
+<section class="ps-canvas ps-canvas--{{ height }}">
+{% if not s.still|default(false) %}
+  <div class="ps-cv-fx" data-ps-fx="{{ fx }}" data-ps-base="{{ root|default('') }}assets/vanta/" aria-hidden="true"></div>
+{% endif %}
+  <div class="ps-cv-scrim" aria-hidden="true"></div>
+  <div class="ps-in">
+    <div class="ps-cv-copy">
+{% if s.eyebrow|default('') %}
+      <p class="ps-eyebrow">{{ s.eyebrow }}</p>
+{% endif %}
+{% if s.kicker|default('') %}
+      <p class="ps-cv-kicker">{{ s.kicker }}</p>
+{% endif %}
+{% if lines is not empty %}
+      <h2 class="ps-cv-head">
+{% for line in lines %}
+        <span{{ loop.last and loop.length > 1 ? ' class="ps-cv-accent"' : '' }}>{{ line }}</span>
+{% endfor %}
+      </h2>
+{% endif %}
+{% if s.text|default('') %}
+      <p class="ps-cv-text">{{ s.text }}</p>
+{% endif %}
+{% if s.button.label|default('') or s.secondary.label|default('') %}
+      <p class="ps-cv-actions">
+{% if s.button.label|default('') %}
+        <a class="ps-btn" href="{{ m.href(s.button.href|default('#'), root) }}">{{ s.button.label }} {{ m.icon('arrow', 16) }}</a>
+{% endif %}
+{% if s.secondary.label|default('') %}
+        <a class="ps-btn ps-btn--ghost" href="{{ m.href(s.secondary.href|default('#'), root) }}">{{ s.secondary.label }}</a>
+{% endif %}
+      </p>
+{% endif %}
+    </div>
+  </div>
+</section>

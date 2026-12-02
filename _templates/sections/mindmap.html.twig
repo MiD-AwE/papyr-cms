@@ -1,0 +1,57 @@
+{#
+  Section: mindmap — the 3D site map, either live in the band or as a card that
+  links to it (site-owned).
+
+  ── Read this before using live: true ──────────────────────────────────────
+  `papyr_plugin('site-map')` prints a `<main id="psm-stage">`. A document may
+  hold only one <main>, so a page with a live map band must NOT wrap its
+  sections in a <main> of its own — the plugin supplies it. The `mindmap`
+  starter is built that way; the other starters are not. In the default (card)
+  mode there is no PHP and no such constraint, which is why card is the default.
+
+  Two further rules, both from how PageWriter validates a generated page:
+    · A section that emits PHP must be present unconditionally in the
+      starter's `sections` list, and `live` must be a literal `true` there —
+      not derived from a field. PageWriter counts "<?" in the rendered page
+      against the same template rendered with every field empty, and refuses
+      the page if the author's input added any. A literal in the template
+      appears in both counts; a conditional one does not.
+    · The band's CSS contains the #psm-stage override that un-fixes the
+      plugin's full-viewport stage. list.html.twig emits the sections' <style>
+      after every section, so it lands after the plugin's own <style> and wins.
+
+  s: { eyebrow?, title?, text?, live? (literal true), height? ('band'|'tall'),
+       link?: {label, href} (card mode; defaults to "Open the site map" → map.php),
+       image?: {src, alt} (card mode: a still of the map, served from your own assets) }
+  Modifiers: tone (ink reads best), width, pad, align, overlap.
+#}
+{% import 'sections/_macros.html.twig' as m %}
+{% set height = s.height|default('band') == 'tall' ? 'tall' : 'band' %}
+<section class="ps-mm ps-mm--{{ height }}">
+  <div class="ps-in">
+{% if s.eyebrow|default('') %}
+    <p class="ps-eyebrow">{{ s.eyebrow }}</p>
+{% endif %}
+{% if s.title|default('') %}
+    <h2 class="ps-h2">{{ s.title }}</h2>
+{% endif %}
+{% if s.text|default('') %}
+    <p class="ps-sub">{{ s.text }}</p>
+{% endif %}
+{% if s.live|default(false) %}
+    <div class="ps-mm-live">
+<?php if (function_exists('papyr_plugin')) { papyr_plugin('site-map'); } ?>
+      <noscript><p class="ps-mm-nojs">The 3D map needs JavaScript. Every page is listed in the navigation.</p></noscript>
+    </div>
+{% else %}
+    <a class="ps-mm-card" href="{{ m.href(s.link.href|default('') ?: 'map.php', root) }}">
+{% if s.image.src|default('') %}
+      <img class="ps-mm-shot" src="{{ m.href(s.image.src, root) }}" alt="{{ s.image.alt|default('') }}" loading="lazy" decoding="async" />
+{% else %}
+      <span class="ps-mm-art" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></span>
+{% endif %}
+      <span class="ps-mm-cta">{{ s.link.label|default('') ?: 'Open the site map' }} {{ m.icon('branches', 16) }}</span>
+    </a>
+{% endif %}
+  </div>
+</section>

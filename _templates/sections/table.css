@@ -1,0 +1,22 @@
+/* section: table */
+.ps-tb-wrap { overflow-x: auto; }
+.ps-tb { width: 100%; border-collapse: collapse; font-family: var(--ps-display); font-size: .95rem; text-align: left; }
+.ps-tb caption { caption-side: bottom; padding-top: .8rem; font-family: var(--ps-mono); font-size: .7rem; letter-spacing: .06em; text-transform: uppercase; color: var(--ps-on-dim); text-align: left; }
+.ps-tb th, .ps-tb td { padding: .62rem .85rem; border-bottom: 1px solid var(--ps-on-line); vertical-align: top; }
+.ps-tb thead th { font-family: var(--ps-mono); font-size: .66rem; text-transform: uppercase; letter-spacing: .16em; color: var(--ps-on-dim); border-bottom-color: var(--ps-on); white-space: nowrap; }
+.ps-tb tbody th { font-weight: 700; color: var(--ps-on); }
+.ps-tb tbody td { color: var(--ps-on-dim); }
+.ps-tb tbody tr:hover td, .ps-tb tbody tr:hover th { background: var(--ps-on-card); }
+.ps-tb .is-hi { color: var(--ps-on); background: color-mix(in oklab, var(--ps-on-accent) 10%, transparent); }
+.ps-tb thead .is-hi { color: var(--ps-on-accent); }
+.ps-tb--num tbody td { text-align: right; font-variant-numeric: tabular-nums; font-family: var(--ps-mono); font-size: .88rem; }
+.ps-tb--num thead th + th { text-align: right; }
+/* phone: restack each row as a labelled block (the data-ps-col attribute is
+   the column name, written by the template) */
+@media (max-width: 640px) {
+  .ps-tb thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .ps-tb tbody tr { display: block; border-bottom: 2px solid var(--ps-on-line); padding: .6rem 0; }
+  .ps-tb tbody th, .ps-tb tbody td { display: grid; grid-template-columns: minmax(0, 8rem) minmax(0, 1fr); gap: .75rem; border: 0; padding: .26rem 0; text-align: left; }
+  .ps-tb tbody td::before, .ps-tb tbody th::before { content: attr(data-ps-col); font-family: var(--ps-mono); font-size: .62rem; text-transform: uppercase; letter-spacing: .14em; color: var(--ps-on-dim); padding-top: .18rem; }
+  .ps-tb--num tbody td { text-align: left; }
+}

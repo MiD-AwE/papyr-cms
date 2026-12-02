@@ -1,0 +1,22 @@
+/* section: split */
+.ps-split-grid--copy  { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); }
+.ps-split-grid--media { grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); }
+.ps-split-grid--solo  { grid-template-columns: 1fr; max-width: 46rem; }
+.ps-a-center .ps-split-grid--solo { margin-inline: auto; }
+.ps-split-copy > :last-child { margin-bottom: 0; }
+.ps-split-bullets { list-style: none; margin: 0 0 1.4rem; padding: 0; display: grid; gap: .6rem; }
+.ps-split-bullets li { display: flex; gap: .6rem; align-items: flex-start; font-family: var(--ps-display); font-size: .98rem; line-height: 1.5; color: var(--ps-on-dim); }
+.ps-split-bullets svg { flex: 0 0 auto; margin-top: .15rem; color: var(--ps-on-accent); }
+.ps-split-body { font-family: var(--ps-display); font-size: 1rem; line-height: 1.7; color: var(--ps-on-dim); margin-bottom: 1.3rem; }
+.ps-split-body > :first-child { margin-top: 0; }
+.ps-split-body a { color: var(--ps-on-accent); }
+.ps-split-actions { display: flex; flex-wrap: wrap; gap: .8rem; margin: 0; }
+.ps-a-center .ps-split-actions { justify-content: center; }
+.ps-split-fig { margin: 0; }
+.ps-split-fig img { width: 100%; height: auto; border-radius: 10px; border: 1px solid var(--ps-on-line); display: block; }
+.ps-split-fig figcaption { font-family: var(--ps-mono); font-size: .72rem; letter-spacing: .06em; text-transform: uppercase; color: var(--ps-on-dim); margin-top: .65rem; }
+@media (min-width: 861px) {
+  /* sticky media: the column outlives its own height, so the figure can pin.
+     align-self: start is what makes position: sticky actually stick in a grid. */
+  .ps-split-media--sticky { position: sticky; top: clamp(1.5rem, 6vh, 4rem); align-self: start; }
+}

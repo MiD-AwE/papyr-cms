@@ -1,0 +1,11 @@
+{
+    "label": "Merch shop (link-out)",
+    "description": "A product grid read from data/shop/products.json, where every card links out to the storefront that actually sells the item (Gumroad, Printify, Bandcamp, anywhere). No checkout script, no CDN dependency, no payment or tax logic on this site. Add a product by editing that one JSON file.",
+    "fields": [
+        { "name": "title", "label": "Page title", "type": "text", "required": true },
+        { "name": "meta_description", "label": "Meta description", "type": "textarea" },
+        { "name": "kicker", "label": "Kicker", "type": "text", "help": "Small line above the title." },
+        { "name": "intro", "label": "Intro", "type": "textarea", "help": "One or two sentences above the grid." },
+        { "name": "note", "label": "Footer note", "type": "text", "default": "Checkout, shipping and returns are handled by the storefront each item links to.", "help": "Shown in a thin band under the grid." }
+    ]
+}

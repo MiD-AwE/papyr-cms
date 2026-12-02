@@ -1,0 +1,37 @@
+/* section: canvas
+   The gradient below is the real background. The WebGL layer is painted over
+   it and is always optional: no JS, no WebGL, reduced motion, a second canvas
+   band on the same page — in every one of those cases the band still looks
+   finished, because what you see first is CSS. */
+.ps-canvas { position: relative; isolation: isolate; overflow: hidden; }
+.ps-canvas::before {
+  content: ''; position: absolute; inset: 0; z-index: 0;
+  background:
+    radial-gradient(90% 70% at 18% 8%, color-mix(in oklab, var(--ps-on-accent) 34%, transparent), transparent 62%),
+    radial-gradient(70% 60% at 86% 92%, color-mix(in oklab, var(--ps-accent2) 26%, transparent), transparent 60%),
+    var(--ps-ink);
+}
+.ps-canvas--band   { min-height: clamp(20rem, 42vh, 30rem); display: grid; align-items: center; }
+.ps-canvas--tall   { min-height: clamp(28rem, 66vh, 44rem); display: grid; align-items: center; }
+.ps-canvas--screen { min-height: min(86vh, 54rem); display: grid; align-items: center; }
+
+.ps-cv-fx { position: absolute; inset: 0; z-index: 1; }
+.ps-cv-fx canvas { display: block; width: 100% !important; height: 100% !important; }
+/* the scrim is what makes the copy legible whatever the effect is doing */
+.ps-cv-scrim { position: absolute; inset: 0; z-index: 2; background: linear-gradient(90deg, color-mix(in oklab, var(--ps-ink) 86%, transparent), color-mix(in oklab, var(--ps-ink) 40%, transparent) 62%, transparent); }
+.ps-a-center .ps-cv-scrim { background: radial-gradient(70% 70% at 50% 50%, color-mix(in oklab, var(--ps-ink) 80%, transparent), transparent 78%); }
+.ps-canvas > .ps-in { position: relative; z-index: 3; }
+
+.ps-cv-copy { max-width: 36rem; }
+.ps-a-center .ps-cv-copy { max-width: 44rem; margin-inline: auto; }
+.ps-cv-kicker { font-family: var(--ps-display); font-weight: 700; font-size: clamp(1.2rem, 2.4vw, 1.7rem); line-height: 1; margin: 0 0 .4rem; color: var(--ps-accent2); }
+.ps-cv-head { font-family: var(--ps-display); font-weight: 700; text-transform: uppercase; line-height: .98; letter-spacing: -.015em; font-size: clamp(2.1rem, 5.6vw, 3.9rem); margin: 0 0 1rem; color: var(--ps-on); }
+.ps-cv-head span { display: block; }
+.ps-cv-accent { color: var(--ps-on-accent); }
+.ps-cv-text { font-family: var(--ps-display); font-size: clamp(1rem, 1.7vw, 1.18rem); line-height: 1.55; color: var(--ps-on-dim); margin: 0 0 1.5rem; max-width: 42ch; }
+.ps-a-center .ps-cv-text { margin-inline: auto; }
+.ps-cv-actions { display: flex; flex-wrap: wrap; gap: .8rem; margin: 0; }
+.ps-a-center .ps-cv-actions { justify-content: center; }
+/* a band whose effect never started keeps a touch of movement from CSS only */
+.ps-cv-fx:empty { background: linear-gradient(115deg, transparent 30%, color-mix(in oklab, var(--ps-on-accent) 12%, transparent) 50%, transparent 70%); background-size: 280% 100%; animation: ps-cv-sweep 14s linear infinite; }
+@keyframes ps-cv-sweep { from { background-position: 0 0; } to { background-position: 280% 0; } }

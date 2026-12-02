@@ -1,0 +1,37 @@
+/* section: mindmap */
+
+/* ── live mode ───────────────────────────────────────────────────────────────
+   The site-map plugin styles its stage as a full-viewport overlay
+   (position: fixed; left: 220px, clearing the nav rail). Inside a band it has
+   to be an ordinary block instead. These rules are emitted after the plugin's
+   own style element — list.html.twig writes the sections' CSS last — so they
+   win on equal specificity without !important. */
+.ps-mm-live { position: relative; }
+.ps-mm-live #psm-stage {
+  position: relative; inset: auto; left: auto; top: auto; right: auto; bottom: auto;
+  height: clamp(22rem, 54vh, 34rem); border: 1px solid var(--ps-on-line); border-radius: 12px;
+}
+.ps-mm--tall .ps-mm-live #psm-stage { height: clamp(30rem, 74vh, 48rem); }
+.ps-mm-live .psm-head { top: .7rem; left: .9rem; right: .9rem; }
+.ps-mm-live .psm-foot { font-size: .58rem; }
+.ps-mm-live .psm-card { top: 2.6rem; }
+.ps-mm-nojs { font-family: var(--ps-mono); font-size: .78rem; color: var(--ps-on-dim); margin: .8rem 0 0; }
+
+/* ── card mode ──────────────────────────────────────────────────────────────
+   No JS, no Three.js, no 1.2 MB: a linked panel with a CSS constellation
+   standing in for the map until the visitor asks for the real thing. */
+.ps-mm-card { display: block; position: relative; overflow: hidden; border: 1px solid var(--ps-on-line); border-radius: 12px; background: var(--ps-ink); text-decoration: none; min-height: clamp(14rem, 34vh, 22rem); }
+.ps-mm--tall .ps-mm-card { min-height: clamp(20rem, 52vh, 32rem); }
+.ps-mm-card:hover, .ps-mm-card:focus-visible { border-color: var(--ps-on-accent); }
+.ps-mm-card:focus-visible { outline: 2px solid var(--ps-on-accent); outline-offset: 2px; }
+.ps-mm-shot { display: block; width: 100%; height: 100%; object-fit: cover; position: absolute; inset: 0; }
+.ps-mm-art { position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 45%, color-mix(in oklab, var(--ps-on-accent) 12%, transparent), transparent 66%); }
+.ps-mm-art span { position: absolute; width: .7rem; height: .7rem; border-radius: 50%; background: var(--ps-on-accent); box-shadow: 0 0 0 .35rem color-mix(in oklab, var(--ps-on-accent) 18%, transparent); }
+.ps-mm-art span:nth-child(1) { left: 50%; top: 46%; width: 1.1rem; height: 1.1rem; translate: -50% -50%; }
+.ps-mm-art span:nth-child(2) { left: 26%; top: 28%; }
+.ps-mm-art span:nth-child(3) { left: 74%; top: 32%; background: var(--ps-st-proven); box-shadow: 0 0 0 .35rem color-mix(in oklab, var(--ps-st-proven) 18%, transparent); }
+.ps-mm-art span:nth-child(4) { left: 32%; top: 72%; background: var(--ps-st-caution); box-shadow: 0 0 0 .35rem color-mix(in oklab, var(--ps-st-caution) 18%, transparent); }
+.ps-mm-art span:nth-child(5) { left: 70%; top: 70%; background: var(--ps-st-open); box-shadow: 0 0 0 .35rem color-mix(in oklab, var(--ps-st-open) 18%, transparent); }
+.ps-mm-art::after { content: ''; position: absolute; inset: 22% 22%; border: 1px dashed color-mix(in oklab, var(--ps-on-accent) 35%, transparent); border-radius: 50%; animation: ps-mm-spin 38s linear infinite; }
+@keyframes ps-mm-spin { to { rotate: 360deg; } }
+.ps-mm-cta { position: absolute; left: 0; right: 0; bottom: 0; padding: 1.4rem 1.15rem .95rem; display: inline-flex; align-items: center; gap: .4rem; font-family: var(--ps-display); font-weight: 700; text-transform: uppercase; letter-spacing: .1em; font-size: .78rem; color: #fff; background: linear-gradient(transparent, rgba(0, 0, 0, .68)); }

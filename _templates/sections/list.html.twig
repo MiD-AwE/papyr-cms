@@ -1,0 +1,102 @@
+{#
+  Render a list of sections, then one <style> holding the shared palette plus
+  the CSS of each section type used (once each). Unknown types are skipped.
+  Generation time only: the output is plain HTML/CSS, no Twig at request time.
+
+  SITE-OWNED COPY of _papyr/templates/sections/list.html.twig. It differs in
+  three ways; an engine change to that file will not reach this site until this
+  copy is updated by hand (see ADR-004 §5 — engine proposal E1/E2 would remove
+  the need for the fork).
+
+    1. `known` lists the site's section types as well as the engine's four.
+    2. Every section is wrapped in one <div class="ps-slot …"> carrying the
+       modifier classes (tone / width / pad / align / flip / overlap) that
+       _base.css resolves. The slot owns the band background, so tones apply
+       to engine and site sections alike without editing engine CSS.
+    3. Each section receives `i` (its 0-based position), so it can build a DOM
+       id that cannot collide when the same type is used twice on one page.
+
+  Vars: sections: [{type, tone?, width?, pad?, align?, flip?, overlap?, id?, …}],
+        root: relative prefix to the site root.
+
+  Modifiers (all optional):
+    tone     ink | band | alt | accent | bare      — default: alternates
+    width    prose | content | wide | full         — default: per type
+    pad      none | tight | normal | loose         — default: normal
+    align    start | center                        — default: start
+    flip     true                                  — reverse a two-column band
+    overlap  true                                  — pull up over the band above
+#}
+{% set known = [
+  'hero', 'cards', 'features', 'cta',
+  'banner', 'prose', 'split', 'quote', 'gallery', 'media', 'stats',
+  'steps', 'status', 'log', 'links', 'table', 'canvas', 'mindmap', 'feed'
+] %}
+{#- types whose default tone is the dark band -#}
+{% set darkTypes = ['hero', 'cta', 'canvas', 'mindmap'] %}
+{#- default inner measure per type; anything unlisted gets 'content' -#}
+{% set widthFor = {'prose': 'prose', 'quote': 'prose', 'banner': 'wide', 'canvas': 'wide', 'mindmap': 'full'} %}
+{% set tones  = ['ink', 'band', 'alt', 'accent', 'bare'] %}
+{% set widths = ['prose', 'content', 'wide', 'full'] %}
+{% set pads   = ['none', 'tight', 'normal', 'loose'] %}
+{#- which {name}.js files each section type needs; each file is emitted once.
+    `split` borrows media.js because it can carry an embed facade too. -#}
+{% set jsFor = {'media': ['media'], 'split': ['media'], 'canvas': ['canvas']} %}
+{% set used = [] %}
+{% set lightn = 0 %}
+{% set reveal = false %}
+{% for s in sections|default([]) %}
+{% if s.type|default('') in known %}
+{#- tone: the author's, else dark for the dark types, else alternating light -#}
+{% if s.tone|default('') in tones %}
+{% set tone = s.tone %}
+{% elseif s.type in darkTypes %}
+{% set tone = 'ink' %}
+{% else %}
+{% set tone = lightn % 2 == 0 ? 'band' : 'alt' %}
+{% set lightn = lightn + 1 %}
+{% endif %}
+{% set width = s.width|default('') in widths ? s.width : widthFor[s.type]|default('content') %}
+{% set pad   = s.pad|default('') in pads ? s.pad : 'normal' %}
+{% set cls = ['ps-slot', 'ps-slot--' ~ s.type, 'ps-t-' ~ tone, 'ps-w-' ~ width, 'ps-p-' ~ pad] %}
+{% set cls = s.align|default('') == 'center' ? cls|merge(['ps-a-center']) : cls %}
+{% set cls = s.flip|default(false) ? cls|merge(['ps-flip']) : cls %}
+{% set cls = s.overlap|default(false) ? cls|merge(['ps-overlap']) : cls %}
+{% if s.reveal|default(false) %}{% set cls = cls|merge(['ps-reveal']) %}{% set reveal = true %}{% endif %}
+<div class="{{ cls|join(' ') }}" id="{{ s.id|default('') ?: 'ps-b' ~ loop.index0 }}">
+{% include 'sections/' ~ s.type ~ '.html.twig' with {s: s, root: root|default(''), i: loop.index0, tone: tone} only %}
+</div>
+{% if s.type not in used %}{% set used = used|merge([s.type]) %}{% endif %}
+{% endif %}
+{% endfor %}
+{% if used is not empty %}
+<style>
+{{ source('sections/_base.css') }}
+{% if reveal %}
+{{ source('sections/_reveal.css') }}
+{% endif %}
+{% for t in used %}
+{{ source('sections/' ~ t ~ '.css') }}
+{% endfor %}
+</style>
+{% endif %}
+{% if reveal %}
+<script src="{{ root|default('') }}assets/gsap/gsap.min.js" defer></script>
+<script src="{{ root|default('') }}assets/gsap/ScrollTrigger.min.js" defer></script>
+{% endif %}
+{% set jsUsed = [] %}
+{% for t in used %}
+{% for f in jsFor[t]|default([]) %}
+{% if f not in jsUsed %}{% set jsUsed = jsUsed|merge([f]) %}{% endif %}
+{% endfor %}
+{% endfor %}
+{% if jsUsed is not empty or reveal %}
+<script>
+{% if reveal %}
+{{ source('sections/_reveal.js') }}
+{% endif %}
+{% for t in jsUsed %}
+{{ source('sections/' ~ t ~ '.js') }}
+{% endfor %}
+</script>
+{% endif %}

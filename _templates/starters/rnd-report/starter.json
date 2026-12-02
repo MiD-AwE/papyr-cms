@@ -1,0 +1,13 @@
+{
+    "label": "R&D progress report",
+    "description": "A dated progress report whose claims are live: it reads data/research/{page}.json on every view, colours each claim proven / caution / disproven / open, and the same claims appear as nodes on the 3D site map. Private claims stay admin-only. Placeholder figures and log entries are in the file for you to edit.",
+    "fields": [
+        { "name": "title", "label": "Report title", "type": "text", "required": true, "help": "Also the page's nav label. The file name decides which research file this page reads: report.php → data/research/report.json" },
+        { "name": "meta_description", "label": "Meta description", "type": "textarea" },
+        { "name": "project", "label": "Project", "type": "text", "help": "Small line above the title, e.g. the project or team name." },
+        { "name": "period", "label": "Period", "type": "text", "help": "e.g. “November 2026 · sprint 4”." },
+        { "name": "summary", "label": "Where things stand", "type": "textarea", "help": "Two or three sentences. Shown under the title." },
+        { "name": "body_content", "label": "Method and detail", "type": "html", "help": "HTML. Written into the page as-is." },
+        { "name": "map_note", "label": "Site map note", "type": "text", "default": "Every claim above is also a node on the site map, in the same four colours." }
+    ]
+}

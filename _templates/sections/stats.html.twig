@@ -1,0 +1,32 @@
+{#
+  Section: stats — a row of figures (site-owned). Good for an R&D report
+  header: tests run, claims open, days since the last regression.
+
+  s: { eyebrow?, title?, items: [{figure, label, note?}], rule? (true — hairlines
+       between the figures) }
+  Modifiers: tone, width, pad, align, overlap.
+#}
+{% set items = s.items|default([])|filter(it => it.figure|default('') or it.label|default('')) %}
+<section class="ps-stats">
+  <div class="ps-in">
+{% if s.eyebrow|default('') %}
+    <p class="ps-eyebrow">{{ s.eyebrow }}</p>
+{% endif %}
+{% if s.title|default('') %}
+    <h2 class="ps-h2">{{ s.title }}</h2>
+{% endif %}
+{% if items is not empty %}
+    <dl class="ps-stats-row{{ s.rule|default(false) ? ' ps-stats-row--ruled' : '' }}">
+{% for item in items %}
+      <div class="ps-stat">
+        <dd class="ps-stat-fig">{{ item.figure|default('') }}</dd>
+        <dt class="ps-stat-lab">{{ item.label|default('') }}</dt>
+{% if item.note|default('') %}
+        <dd class="ps-stat-note">{{ item.note }}</dd>
+{% endif %}
+      </div>
+{% endfor %}
+    </dl>
+{% endif %}
+  </div>
+</section>
