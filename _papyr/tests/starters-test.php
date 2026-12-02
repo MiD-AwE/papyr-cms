@@ -89,6 +89,53 @@ try {
     try { $s->vars('nope', []); } catch (\InvalidArgumentException) { $threw = true; }
     check('unknown starter refused', $threw);
 
+    /* ── E7: the select field type ── */
+    echo "select fields\n";
+    $sel = static fn(string $extra): string => '{"label":"x","fields":[' . $title . ',{"name":"fx","type":"select"' . $extra . '}]}';
+    $long80 = str_repeat('é', 80);   // 80 characters, 160 bytes: the limit is characters
+    $starter($sr, 'sel-ok', $sel(',"options":["waves","fog","net"],"default":"fog"'));
+    $starter($sr, 'sel-first', $sel(',"options":["waves","fog"]'));
+    $starter($sr, 'sel-edge', $sel(',"options":["a","' . $long80 . '"]'));
+    $refusals = [
+        'sel-no-options'  => [$sel(''), 'non-empty list'],
+        'sel-empty'       => [$sel(',"options":[]'), 'non-empty list'],
+        'sel-object'      => [$sel(',"options":{"a":"waves"}'), 'non-empty list'],
+        'sel-not-string'  => [$sel(',"options":["waves",5]'), 'characters'],
+        'sel-blank'       => [$sel(',"options":["waves",""]'), 'characters'],
+        'sel-too-long'    => [$sel(',"options":["waves","' . str_repeat('x', 81) . '"]'), 'characters'],
+        'sel-dupe'        => [$sel(',"options":["waves","fog","waves"]'), 'unique'],
+        'sel-bad-default' => [$sel(',"options":["waves","fog"],"default":"rain"'), 'one of its options'],
+        'sel-int-default' => [$sel(',"options":["5","6"],"default":5'), 'one of its options'],
+    ];
+    foreach ($refusals as $name => [$json]) { $starter($sr, $name, $json); }
+    $s = new Starters($site, $engine);
+
+    $ok = $s->get('sel-ok');
+    check('a valid select loads, options and default kept',
+        ($ok['fields'][1]['type'] ?? '') === 'select' && $ok['fields'][1]['options'] === ['waves', 'fog', 'net']
+        && $ok['fields'][1]['default'] === 'fog');
+    check('no default: the first option is the default', ($s->get('sel-first')['fields'][1]['default'] ?? '') === 'waves');
+    check('an 80-character option is allowed (characters, not bytes)', $s->get('sel-edge') !== null);
+    check('other field types carry no options', ($ok['fields'][0]['options'] ?? null) === []);
+    $log = (string) @file_get_contents($logFile);
+    foreach ($refusals as $name => [, $why]) {
+        check("refused: $name", $s->get($name) === null);
+        check("  …and logged with its reason", (bool) preg_match("/Starter '$name' \\(site\\) refused: .*$why/", $log));
+        rmTree("$sr/$name");
+    }
+
+    $fx = static fn(array $in, string $st = 'sel-ok'): string => $s->vars($st, ['title' => 'T'] + $in)['fx'];
+    check('a listed value passes through', $fx(['fx' => 'net']) === 'net');
+    check('an unlisted value falls back to the default', $fx(['fx' => 'rain']) === 'fog');
+    check('empty and missing fall back to the default', $fx(['fx' => '']) === 'fog' && $fx([]) === 'fog');
+    check('no trimming: " net" is not "net"', $fx(['fx' => ' net']) === 'fog');
+    check('case matters: "NET" is not "net"', $fx(['fx' => 'NET']) === 'fog');
+    check('a non-string value falls back', $fx(['fx' => ['net']]) === 'fog' && $fx(['fx' => 1]) === 'fog');
+    check('a PHP payload never passes through', $fx(['fx' => '<?php system("id"); ?>']) === 'fog');
+    check('with no default, an unlisted value becomes the first option', $fx(['fx' => 'rain'], 'sel-first') === 'waves');
+    foreach (['sel-ok', 'sel-first', 'sel-edge'] as $name) { rmTree("$sr/$name"); }
+    $s = new Starters($site, $engine);
+
     echo "PageWriter\n";
     $scanner = new Scanner(['t' => ['root' => $site, 'label' => 'T', 'ignore_files' => ['nav.php']]], "$engine/cache/manifest.json", 0);
     $writer  = new PageWriter($scanner, 't', ['root' => $site, 'template' => 'sites/papyr-cms/page.html.twig'], $engine);
