@@ -5,11 +5,36 @@
    `secret.php`, `invite.php` from `_papyr/config/` to `_config/` and writes `_config/.htaccess`.
    Use `--dry-run` to preview. Safe to re-run.
 3. Replace `_papyr/` with the new release.
-4. In `_papyr/`: `composer install`, then `composer dump-autoload -o`.
+4. In `_papyr/`: `composer install`, then `composer dump-autoload -o`. No shell on the host
+   (FTP only)? Run them locally and upload the changed `vendor/` files — see
+   *Uploading by FTP* below.
 5. Open the site, sign in, confirm the theme panel's Commit button shows.
 6. Check your site's `"plugins"` list against `_papyr/config/sites.json.example` — see
    below. An upgrade never edits your `sites.json`, so a release that ships a new boot
    plugin leaves it switched off.
+
+## Uploading by FTP: the `vendor/` files a release changes
+
+`_papyr/vendor/` is git-ignored, so a clone or a release archive does not carry it, and
+uploading `_papyr/` from a git checkout leaves the server's old copy in place. Run
+`composer install` in `_papyr/` locally, then upload the files the release changed:
+
+**0.2.1** adds one engine class, `Papyr\Core\Sections`. Against 0.2.0, exactly two files
+under `vendor/` change, each by one line mapping that class to `core/Sections.php`:
+
+- `_papyr/vendor/composer/autoload_classmap.php`
+- `_papyr/vendor/composer/autoload_static.php`
+
+Upload both, together with `_papyr/core/Sections.php`. (`vendor/composer/installed.php`
+also differs, but only in the git commit it records for the root package; nothing reads
+it at runtime, so uploading it is optional.) No library under `vendor/` changed — Twig
+and the Symfony polyfills are the same versions.
+
+If those two files are left stale, the engine still works: the autoloader is optimised
+but not authoritative, so a class missing from the map is found through the PSR-4 rule
+(`Papyr\Core\` → `core/`), which was checked with 0.2.0's `vendor/` against 0.2.1's
+code. Upload them anyway — the map is what an optimised autoloader is for — and they
+become **required** if you ever build with `composer dump-autoload --classmap-authoritative`.
 
 ## Boot plugins are opt-in, and your config is not upgraded
 
