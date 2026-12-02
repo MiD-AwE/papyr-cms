@@ -3,10 +3,16 @@
   the CSS of each section type used (once each). Unknown types are skipped.
   Generation time only: the output is plain HTML/CSS, no Twig at request time.
   Vars: sections: [{type, ...}], root: relative prefix to the site root.
-  A site overrides any section (markup or CSS) by shipping the same name
-  under {siteRoot}/_templates/sections/.
+
+  Section types are discovered, not listed (ADR-004 E1): papyr_sections() is
+  every {type}.html.twig under {siteRoot}/_templates/sections/ and this folder,
+  site first, minus `_`-prefixed names and `list`, names ^[a-z0-9-]{1,40}$
+  only. A `type` from page data is included only when it is in that list, so it
+  never becomes a template path on its own. To add a section, drop its
+  {type}.html.twig (and optionally {type}.css) into the site folder; a site
+  file of the same name overrides the engine's. A type with no .css is fine.
 #}
-{% set known = ['hero', 'cards', 'features', 'cta'] %}
+{% set known = papyr_sections() %}
 {% set used = [] %}
 {% for s in sections|default([]) %}
 {% if s.type|default('') in known %}
@@ -18,7 +24,7 @@
 <style>
 {{ source('sections/_base.css') }}
 {% for t in used %}
-{{ source('sections/' ~ t ~ '.css') }}
+{{ source('sections/' ~ t ~ '.css', ignore_missing = true) }}
 {% endfor %}
 </style>
 {% endif %}

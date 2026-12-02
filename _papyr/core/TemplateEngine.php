@@ -8,6 +8,7 @@ use Twig\Loader\FilesystemLoader;
 use Twig\Error\LoaderError;
 use Twig\Error\RuntimeError;
 use Twig\Error\SyntaxError;
+use Twig\TwigFunction;
 
 class TemplateEngine
 {
@@ -38,6 +39,19 @@ class TemplateEngine
             'auto_reload' => true,
             'debug'       => false,
         ]);
+
+        /* papyr_sections(): the section types whose markup exists under these
+           roots (Sections::discover). A function rather than a global, so no
+           render context — page data included — can replace the allowlist.
+           Scanned once per engine instance, on first use. */
+        $dirs  = $this->templateDirs;
+        $types = null;
+        $this->twig->addFunction(new TwigFunction(
+            'papyr_sections',
+            static function () use ($dirs, &$types): array {
+                return $types ??= Sections::discover($dirs);
+            }
+        ));
     }
 
     /** Site-owned template root, relative to the site root (ADR-002 §7.3). */
