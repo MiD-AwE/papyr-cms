@@ -29,8 +29,8 @@
   --bg-deep:       hsl(var(--bg-h)  var(--bg-s)  calc(var(--bg-l) - 4%));
   --text:          hsl(var(--text-h) var(--text-s) var(--text-l) / .88);
   --text-dim:      hsl(var(--text-h) calc(var(--text-s) - 10%) calc(var(--text-l) + 2%) / .45);
-  --border:        hsl(var(--accent2-h) 100% 39% / .09);
-  --border-bright: hsl(var(--accent2-h) 100% 39% / .22);
+  --border:        hsl(var(--accent2-h) var(--accent2-s) var(--accent2-l) / .18);
+  --border-bright: hsl(var(--accent2-h) var(--accent2-s) var(--accent2-l) / .40);
   --card-bg:       hsl(var(--bg-h) var(--bg-s) calc(var(--bg-l) - 3%) / .92);
   --overlay-bg:    hsl(var(--bg-h) var(--bg-s) calc(var(--bg-l) - 4%) / .97);
   --qr-glow:       hsl(var(--accent-h) var(--accent-s) var(--accent-l) / .15);
