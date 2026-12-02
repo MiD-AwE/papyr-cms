@@ -4,7 +4,7 @@
   s: { title, text?, button?: {label, href}, secondary?: {label, href} }
 #}
 {% import 'sections/_macros.html.twig' as m %}
-<section class="ps-cta">
+<section class="ps-cta"{% if i is defined %} id="ps-cta-{{ i }}"{% endif %}>
   <div class="ps-cta-inner">
     <h2 class="ps-cta-title">{{ s.title|default('') }}</h2>
 {% if s.text|default('') %}

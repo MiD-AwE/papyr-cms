@@ -3,7 +3,7 @@
   s: { items: [{icon?, title, text?}] }
 #}
 {% import 'sections/_macros.html.twig' as m %}
-<section class="ps-feats">
+<section class="ps-feats"{% if i is defined %} id="ps-features-{{ i }}"{% endif %}>
   <ul class="ps-feat-row">
 {% for item in s.items|default([]) %}
     <li>

@@ -122,8 +122,32 @@ try {
     $before = TemplateEngine::forSite($legacy, $engineDir)->render('sections/list.html.twig', ['sections' => $sections, 'root' => '../']);
     $plain  = $fresh('plain');
     $after  = TemplateEngine::forSite($plain, $engineDir)->render('sections/list.html.twig', ['sections' => $sections, 'root' => '../']);
-    check("the engine's four render exactly as before", $before === $after && str_contains($after, 'class="ps-cta"'),
-        strlen($before) . ' vs ' . strlen($after) . ' bytes');
+    /* E2 adds one attribute to each engine section's root; with it removed,
+       nothing else may differ. The legacy list passes no `i`, so it must get
+       no id at all — which is also how an older site copy behaves. */
+    $stripIds = static fn(string $h): string => (string) preg_replace('/ id="ps-(hero|cards|features|cta)-\d+"/', '', $h);
+    check("the engine's four render exactly as before, apart from E2's id", $before === $stripIds($after)
+        && str_contains($after, 'class="ps-cta"'), strlen($before) . ' vs ' . strlen($stripIds($after)) . ' bytes');
+    check('a caller that passes no `i` gets no id (older site copies)', !str_contains($before, 'id="ps-'));
+
+    /* ── E2: sections know their position ── */
+    echo "position\n";
+    preg_match_all('/<section class="ps-[a-z]+[^"]*" id="(ps-[a-z]+-\d+)"/', $after, $ids);
+    check('every engine section root carries an id', count($ids[1]) === 5, implode(',', $ids[1]));
+    check('two cta bands get distinct ids', str_contains($after, 'class="ps-cta" id="ps-cta-3"')
+        && str_contains($after, 'class="ps-cta" id="ps-cta-4"'));
+    check('no id repeats on the page', count($ids[1]) === count(array_unique($ids[1])));
+    check('the id is ps-{type}-{i}', $ids[1] === ['ps-hero-0', 'ps-cards-1', 'ps-features-2', 'ps-cta-3', 'ps-cta-4']);
+
+    $pos = $fresh('pos');
+    file_put_contents("$pos/_templates/sections/pos.html.twig",
+        '<p>[{{ i }}/{{ n }}/{{ s.i|default("no-i-in-s") }}/{{ s.n|default("no-n-in-s") }}]</p>');
+    $ph = TemplateEngine::forSite($pos, $engineDir)->render('sections/list.html.twig', ['sections' => [
+        ['type' => 'pos'], ['type' => 'ghost'], ['type' => 'pos'], ['type' => 'cta', 'title' => 'x'],
+    ]]);
+    check('i and n reach a section as variables, not inside s',
+        str_contains($ph, '<p>[0/4/no-i-in-s/no-n-in-s]</p>') && str_contains($ph, '<p>[2/4/no-i-in-s/no-n-in-s]</p>'));
+    check('i counts the list as given, skipped types included', str_contains($ph, 'id="ps-cta-3"'));
 
     $d = $fresh('disc');
     file_put_contents("$d/_templates/sections/note.html.twig", '<aside class="site-note">{{ s.text }}</aside>');

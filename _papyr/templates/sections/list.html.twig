@@ -11,12 +11,20 @@
   never becomes a template path on its own. To add a section, drop its
   {type}.html.twig (and optionally {type}.css) into the site folder; a site
   file of the same name overrides the engine's. A type with no .css is fine.
+
+  Each section also gets its position (ADR-004 E2), as variables beside `s`,
+  never inside it: `i` (loop.index0) and `n` (loop.length). Both count the
+  author's list as given, skipped types included, so a band's `i` does not
+  shift when a type elsewhere on the page is unknown. Used today only for a
+  stable root id, id="ps-{type}-{i}", so two bands of one type never share an
+  element id. A section must test `i is defined`: an older site copy of this
+  file does not pass it.
 #}
 {% set known = papyr_sections() %}
 {% set used = [] %}
 {% for s in sections|default([]) %}
 {% if s.type|default('') in known %}
-{% include 'sections/' ~ s.type ~ '.html.twig' with {s: s, root: root|default('')} only %}
+{% include 'sections/' ~ s.type ~ '.html.twig' with {s: s, root: root|default(''), i: loop.index0, n: loop.length} only %}
 {% if s.type not in used %}{% set used = used|merge([s.type]) %}{% endif %}
 {% endif %}
 {% endfor %}
