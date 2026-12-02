@@ -28,7 +28,7 @@ declare(strict_types=1);
  *
  * Plus kit-wide rules that are cheap to check here and expensive to find later:
  *   no 100vw (the 220px nav sidebar makes it overflow), every section has its
- *   CSS, and every section type is in list.html.twig's `known` list.
+ *   CSS, and list.html.twig discovers every section type (papyr_sections()).
  */
 
 if (PHP_SAPI !== 'cli') { exit('CLI only.'); }
@@ -40,7 +40,9 @@ require $engine . '/tests/lib.php';          // check(), buildSite(), copyTree()
 
 use Papyr\Core\PageWriter;
 use Papyr\Core\Scanner;
+use Papyr\Core\Sections;
 use Papyr\Core\Starters;
+use Papyr\Core\TemplateEngine;
 
 /* ───── the eight starters this library promises, and what each one is ───── */
 
@@ -272,20 +274,22 @@ $sectionDir = "$site/_templates/sections";
 $twigs = glob("$sectionDir/*.html.twig") ?: [];
 check('sections are present', count($twigs) >= 12, (string) count($twigs));
 
+/* The site copy of list.html.twig takes its types from papyr_sections() (ADR-004
+   E1), so a section is known because its file exists. Asserted on the source,
+   because a fixed list would still render every type it happens to name. */
 $list = (string) file_get_contents("$sectionDir/list.html.twig");
-preg_match('/\{%\s*set known = \[(.*?)\]\s*%\}/s', $list, $m);
-preg_match_all("/'([a-z0-9-]+)'/", $m[1] ?? '', $k);
-$known = $k[1] ?? [];
-check('list.html.twig declares a known list', $known !== [], implode(',', $known));
+check('list.html.twig takes its types from papyr_sections()',
+    (bool) preg_match('/\{%\s*set known = papyr_sections\(\)\s*%\}/', $list));
+$known = Sections::discover(TemplateEngine::rootsFor($site, $engine));
 
 foreach ($twigs as $t) {
     $type = basename($t, '.html.twig');
     if ($type[0] === '_' || $type === 'list') { continue; }
-    check("$type is in `known`", in_array($type, $known, true));
+    check("$type is discovered", in_array($type, $known, true));
     check("$type has a .css file", is_file("$sectionDir/$type.css"));
 }
-/* The engine's four must stay in the list: the site copy replaces the engine
-   file wholesale, so dropping one would silently disable it site-wide. */
+/* The site copy replaces the engine file wholesale, so the engine's four must
+   still be discovered through it. */
 check('the engine\'s own four are still known',
     array_diff(['hero', 'cards', 'features', 'cta'], $known) === []);
 

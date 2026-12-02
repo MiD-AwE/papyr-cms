@@ -52,7 +52,8 @@ These are not style preferences. Breaking one breaks the site or its security.
    failure mode of getting it wrong is a 403 rather than an exposure. Loosening
    one is not — that needs the ticket to say so. `_templates/.htaccess` was
    widened from `.twig` to `.twig|.php|.phtml|.json` under this rule, since
-   `make-demo.php` lives there and writes pages.
+   `make-demo.php` lives there and writes pages. The engine now writes that
+   wide rule itself for a new `_templates/` (ADR-004 E9).
 3. **`_papyr/templates/sites/*` is legacy.** Those templates are not used by
    Add Page. Do not copy from them or add to them.
 4. **A page file must begin with the bytes `<?php`.** Nothing before it, not
@@ -103,10 +104,12 @@ These are not style preferences. Breaking one breaks the site or its security.
     becomes a 42 px hamburger pinned at `top: 10px; left: 10px`; the first band
     on a page has to clear it (`sections/_base.css` does this for every band
     rendered through `list.html.twig`).
-14. **Write the paths the macro way.** `about.php:283` hardcodes
-    `$_papyrBasePath` for its GSAP tags while this guide says to use `root`.
-    Both work; the inconsistency is only there to be copied by the next agent.
-    Use `root`.
+14. **Asset paths use `root`, never `$_papyrBasePath`.** In a template, a
+    site asset is `{{ root }}assets/…` (or `m.href()` for a typed link), so the
+    generated page works at any folder depth with no engine at request time.
+    `$_papyrBasePath` is a deprecated global (removed in 0.3) that only exists
+    when `nav.php` has booted. In a hand-made page, the same rule is a plain
+    relative path: `about.php` loads `assets/gsap/gsap.min.js`.
 
 ---
 
@@ -125,7 +128,13 @@ _templates/starters/{name}/
 - Folder name: lowercase letters, digits, hyphens, 1–40 chars: `^[a-z0-9-]{1,40}$`.
   A folder starting with `_` or `.` is skipped.
 - Field `name`: `^[a-z][a-z0-9_]{0,39}$`, unique within the starter.
-- Field `type`: one of `text`, `textarea`, `html`, `url` (default `text`).
+- Field `type`: one of `text`, `textarea`, `html`, `url`, `select` (default `text`).
+- A `select` field needs `"options"`: a non-empty list of unique strings, 1–80
+  characters each. Its `default`, if given, must be one of them; without one,
+  the first option is the default. Add Page shows a `<select>`, but the server
+  is the gate: a submitted value that is not exactly an option becomes the
+  default, so the template only ever sees a listed value. Example:
+  `{ "name": "effect", "type": "select", "options": ["waves", "fog"], "default": "waves" }`.
 - A field named **`title` is required**: it becomes the `<title>` and the nav label.
 - Reserved, never use as a field name: `root`, `draft`, `starter`, `theme`, `sections`.
 - Optional per field: `label`, `required` (true/false), `help`, `default`.
@@ -310,18 +319,16 @@ and ADR-004 §1.
    .ps-quote-inner cite { display: block; margin-top: .8rem; font-size: .9rem; color: var(--ps-band-text); font-style: normal; }
    ```
 
-3. **Register the type.** `list.html.twig` only renders types in its
-   `known` list. Copy `_papyr/templates/sections/list.html.twig` to
-   `_templates/sections/list.html.twig` (if it is not there already) and add
-   your type to that line:
+3. **Drop the files in — there is no step 3.** `list.html.twig` discovers
+   section types from the files present (`papyr_sections()`, ADR-004 E1):
+   a `{type}.html.twig` in `_templates/sections/` is a section type as soon
+   as it exists. The name must match `^[a-z0-9-]{1,40}$`; files starting with
+   `_` are partials, not types. Do **not** copy `list.html.twig` to add a
+   type — that was the old recipe, and a copy stops receiving engine changes.
 
-   ```twig
-   {% set known = ['hero', 'cards', 'features', 'cta', 'quote'] %}
-   ```
-
-   Say in your hand-back note that the site now has its own `list.html.twig`:
-   a future engine change to that file will not reach this site until the
-   copy is updated by hand.
+   Each section also receives `i` (its 0-based position) and `n` (how many
+   bands the list holds) beside `s`. Use `i` for any element id
+   (`id="ps-{type}-{{ i }}"`), and test `i is defined` first.
 
 4. Use links, images and icons only through `m.href()` and `m.icon()`
    (`{% import 'sections/_macros.html.twig' as m %}`). Icon names available:
@@ -331,10 +338,12 @@ and ADR-004 §1.
 To restyle an engine section for this site only, copy that one file
 (`hero.html.twig` or `hero.css`) into `_templates/sections/` and edit the copy.
 
-**This site already has its own `list.html.twig`** (ADR-004 §5), so step 3 is
-"add your type to the list that is already there". It also wraps every section
-in a `ps-slot` div and passes each one its index as `i` — use `i` for any DOM
-id your section needs, or two bands of the same type will collide on one page.
+**This site has its own `list.html.twig`** (ADR-004 §5), for the `ps-slot`
+wrapper and its modifiers, the scroll reveal and the shared section scripts —
+not for registering types: its `known` line calls `papyr_sections()` too, so
+step 3 holds here as well. It passes `i` but not `n`. Section scripts
+(`{type}.js`) are still wired by hand in its `jsFor` map; there is no
+automatic per-type script yet (ADR-004 §6, E4, deferred).
 
 ### 4.4 Modifiers — where the variety actually comes from
 
@@ -804,4 +813,5 @@ Fallbacks the engine starters use: `--accent #2bb8d6`, `--accent2 #e0672a`,
 | Design decisions behind all of this | `ADR-004-template-library.md` |
 
 **Field types:** `text` (one line), `textarea` (plain text, several lines),
-`html` (written as-is; the only type you may `|raw`), `url` (always through `m.href`).
+`html` (written as-is; the only type you may `|raw`), `url` (always through `m.href`),
+`select` (one of its `options`; anything else becomes the default).

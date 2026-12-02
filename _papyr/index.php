@@ -221,12 +221,12 @@ $themeDefaults = (new ThemeStore((string) (reset($sites)['root'] ?? '')))->defau
     .form-row{display:grid;grid-template-columns:160px 1fr;align-items:start;gap:.5rem}
     .form-row label{font-size:.68rem;color:var(--dim);padding-top:.5rem;letter-spacing:.05em}
     .form-row label .opt{font-size:.58rem;color:var(--dim);opacity:.6;margin-left:.3rem}
-    .form-row input,.form-row textarea{
+    .form-row input,.form-row textarea,.form-row select{
       background:#0a0c10;border:1px solid var(--line);border-radius:4px;
       color:var(--ink);font-family:var(--mono);font-size:.74rem;
       padding:.42rem .6rem;width:100%;
     }
-    .form-row input:focus,.form-row textarea:focus{
+    .form-row input:focus,.form-row textarea:focus,.form-row select:focus{
       outline:none;border-color:var(--accent);
       box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 15%,transparent);
     }
@@ -485,6 +485,12 @@ $themeDefaults = (new ThemeStore((string) (reset($sites)['root'] ?? '')))->defau
                       <?php if ($f['type'] === 'textarea' || $f['type'] === 'html'): ?>
                         <textarea id="<?= $fieldId ?>" name="<?= h($f['name']) ?>" data-field <?= $f['required'] ? 'required' : '' ?>
                                   class="<?= $f['type'] === 'html' ? 'ap-html' : '' ?>" placeholder="<?= h($f['default']) ?>"></textarea>
+                      <?php elseif ($f['type'] === 'select'): /* UX only — Starters::vars() is the gate */ ?>
+                        <select id="<?= $fieldId ?>" name="<?= h($f['name']) ?>" data-field>
+                          <?php foreach ($f['options'] as $opt): ?>
+                            <option value="<?= h($opt) ?>"<?= $opt === $f['default'] ? ' selected' : '' ?>><?= h($opt) ?></option>
+                          <?php endforeach; ?>
+                        </select>
                       <?php else: ?>
                         <input id="<?= $fieldId ?>" type="text" name="<?= h($f['name']) ?>" data-field <?= $f['required'] ? 'required' : '' ?>
                                placeholder="<?= h($f['default']) ?>" <?= $f['name'] === 'title' ? 'data-title' : '' ?>>

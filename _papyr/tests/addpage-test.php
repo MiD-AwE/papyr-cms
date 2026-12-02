@@ -19,6 +19,9 @@ declare(strict_types=1);
  *     is a draft, and the dashboard shows the new page with an open link
  *   - an existing path is refused with an inline message and nothing changes
  *   - the old template-variable form and its POST "create" are gone
+ *   - a `select` field (ADR-004 E7) renders as a <select> with its options and
+ *     the default chosen; a value forged into it in the browser is not what
+ *     gets written — Starters::vars() falls back to the default server-side
  */
 
 if (PHP_SAPI !== 'cli') { exit('CLI only.'); }
@@ -33,9 +36,10 @@ foreach (['chromium', 'chromium-browser', 'google-chrome'] as $c) {
 [$tmp, $site, $base] = buildSite('test-admin-pass');
 mkdir("$site/_templates/starters/research", 0755, true);
 file_put_contents("$site/_templates/starters/research/starter.json",
-    '{"label":"Research","description":"A site starter","fields":[{"name":"title","label":"Title","required":true},{"name":"question","label":"Question","type":"textarea"}]}');
+    '{"label":"Research","description":"A site starter","fields":[{"name":"title","label":"Title","required":true},{"name":"question","label":"Question","type":"textarea"},'
+    . '{"name":"mood","label":"Mood","type":"select","options":["calm","loud & clear"],"default":"loud & clear"}]}');
 file_put_contents("$site/_templates/starters/research/page.html.twig",
-    "{% extends 'starters/_base.html.twig' %}{% block content %}<h1>{{ title }}</h1><p class=\"q\">{{ question }}</p>{% endblock %}");
+    "{% extends 'starters/_base.html.twig' %}{% block content %}<h1>{{ title }}</h1><p class=\"q\">{{ question }}</p><p class=\"m\">{{ mood }}</p>{% endblock %}");
 file_put_contents("$site/existing.php", bootPage('<p>here first</p>'));
 
 [$srv, $port] = startServer($tmp);
@@ -52,6 +56,9 @@ try {
     check('site starter marked', (bool) preg_match('#<b>Research</b> <span class="tag">site</span>#', $html));
     check('starter fields rendered', str_contains($html, 'data-layout="research"') && str_contains($html, 'name="question"'));
     check('shared HSL component included', str_contains($html, 'window.PapyrHsl'));
+    check('a select field renders as <select>, options escaped, default chosen',
+        (bool) preg_match('#<select id="[^"]*-research-mood" name="mood" data-field>\s*<option value="calm">calm</option>\s*'
+            . '<option value="loud &amp; clear" selected>loud &amp; clear</option>\s*</select>#', $html));
     check('old template-variable form gone', !str_contains($html, 'name="vars['));
     preg_match('/name="csrf"\s+value="([^"]+)"/', $html, $cm);
     [$st, , $after] = http("$U/_papyr/index.php", $admin, ['csrf' => $cm[1] ?? '', 'action' => 'create', 'site' => 't', 'page_path' => 'old.php']);
@@ -104,8 +111,25 @@ f.onload = function () {
     form.requestSubmit();
     wait(function () { var m = form.querySelector('.ap-msg').textContent; return m && m !== 'Creating…'; }, function () {
       R.dupMsg = form.querySelector('.ap-msg').textContent;
-      document.getElementById('out').textContent = JSON.stringify(R);
+      // A select field, then a value forged into it: the browser sends it,
+      // the server must not write it.
+      form.querySelector('input[value=research]').click();
+      var rs = form.querySelector('.ap-fields[data-layout=research]');
+      var sel = rs.querySelector('select[name=mood]');
+      R.selTag = sel ? sel.tagName : '';
+      R.selOptions = sel ? [].map.call(sel.options, function (o) { return o.value; }) : [];
+      R.selDefault = sel ? sel.value : '';
+      var o = d.createElement('option'); o.value = 'FORGED'; o.textContent = 'FORGED';
+      sel.appendChild(o); sel.value = 'FORGED'; R.selSent = sel.value;
+      var t = rs.querySelector('[data-title]'); t.value = 'Mood check'; t.dispatchEvent(new Event('input', { bubbles: true }));
+      form.elements.slug.value = 'mood-check'; form.elements.slug.dispatchEvent(new Event('input', { bubbles: true }));
+      form.elements.dir.value = ''; form.elements.dir.dispatchEvent(new Event('input', { bubbles: true }));
+      form.requestSubmit();
     });
+  } else if (step === 2) {
+    step = 3;
+    R.flash2 = (d.querySelector('.flash') || {}).textContent || '';
+    document.getElementById('out').textContent = JSON.stringify(R);
   }
 };
 f.src = '/$base/_papyr/index.php';
@@ -131,6 +155,13 @@ HTML;
         check('dashboard says so, with an open link', str_contains((string) ($R['flash'] ?? ''), 'Created events/cafe-launch-day.php as a draft') && ($R['openLink'] ?? false), (string) ($R['flash'] ?? ''));
         check('existing path refused inline', str_contains((string) ($R['dupMsg'] ?? ''), 'existing.php already exists'), (string) ($R['dupMsg'] ?? ''));
         check('… existing page untouched', str_contains((string) file_get_contents("$site/existing.php"), 'here first'));
+        check('browser: the select field is a <select> with its options, default chosen',
+            ($R['selTag'] ?? '') === 'SELECT' && ($R['selOptions'] ?? []) === ['calm', 'loud & clear']
+            && ($R['selDefault'] ?? '') === 'loud & clear', json_encode([$R['selTag'] ?? null, $R['selOptions'] ?? null, $R['selDefault'] ?? null]));
+        $mood = (string) @file_get_contents("$site/mood-check.php");
+        check('a forged option is sent by the browser…', ($R['selSent'] ?? '') === 'FORGED' && $mood !== '', (string) ($R['flash2'] ?? ''));
+        check('…and the page gets the default instead (server-side gate)',
+            str_contains($mood, '<p class="m">loud &amp; clear</p>') && !str_contains($mood, 'FORGED'));
     }
 } catch (\Throwable $e) {
     check('no exception', false, get_class($e) . ': ' . $e->getMessage());

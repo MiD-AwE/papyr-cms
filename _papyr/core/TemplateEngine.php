@@ -8,6 +8,7 @@ use Twig\Loader\FilesystemLoader;
 use Twig\Error\LoaderError;
 use Twig\Error\RuntimeError;
 use Twig\Error\SyntaxError;
+use Twig\TwigFunction;
 
 class TemplateEngine
 {
@@ -38,10 +39,30 @@ class TemplateEngine
             'auto_reload' => true,
             'debug'       => false,
         ]);
+
+        /* papyr_sections(): the section types whose markup exists under these
+           roots (Sections::discover). A function rather than a global, so no
+           render context — page data included — can replace the allowlist.
+           Scanned once per engine instance, on first use. */
+        $dirs  = $this->templateDirs;
+        $types = null;
+        $this->twig->addFunction(new TwigFunction(
+            'papyr_sections',
+            static function () use ($dirs, &$types): array {
+                return $types ??= Sections::discover($dirs);
+            }
+        ));
     }
 
     /** Site-owned template root, relative to the site root (ADR-002 §7.3). */
     public const SITE_DIR = '_templates';
+
+    /**
+     * Files in SITE_DIR the web must never serve (ADR-004 E9): Twig sources,
+     * and the scripts and JSON a site keeps beside them (make-demo.php writes
+     * pages; starter.json). CSS, JS and images there stay servable.
+     */
+    public const SITE_DENY = '\\.(twig|php|phtml|json)$';
 
     /*
      * The loader roots for a site, in lookup order:
@@ -67,7 +88,8 @@ class TemplateEngine
     /**
      * {siteRoot}/_templates when it exists, else null. The folder is made by
      * hand, so the first time the engine finds it without a deny rule it adds
-     * one for Twig sources (DenyRule); an existing .htaccess is left alone.
+     * one (DenyRule, SITE_DENY); an existing .htaccess is left alone — which
+     * also means a rule written by an older engine is never widened.
      */
     public static function siteDir(string $siteRoot): ?string
     {
@@ -78,7 +100,8 @@ class TemplateEngine
         if (!is_dir($dir)) {
             return null;
         }
-        DenyRule::ensure($dir, 'PapyrCMS: site templates are rendered by the engine, never served as source.', '\\.twig$');
+        DenyRule::ensure($dir, 'PapyrCMS: site templates are rendered by the engine, never served as source;'
+            . ' the scripts and JSON beside them are never run or served by a request.', self::SITE_DENY);
         return $dir;
     }
 

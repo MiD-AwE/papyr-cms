@@ -38,6 +38,12 @@ try {
     mkdir("$site/_templates/sites/t", 0755, true);
     file_put_contents("$site/_templates/sites/t/page.html.twig", 'site:{{ title }}');
     check('_templates/ comes first', TemplateEngine::rootsFor($site, $engine) === ["$site/_templates", "$engine/templates"]);
+    /* E9, without a web server (deny-test.php proves the 403s under Apache). */
+    $ht = (string) @file_get_contents("$site/_templates/.htaccess");
+    check('a new _templates/ gets the wide deny rule', str_contains($ht, '<FilesMatch "\.(twig|php|phtml|json)$">'), $ht);
+    file_put_contents("$site/_templates/.htaccess", "# mine\n");
+    TemplateEngine::rootsFor($site, $engine);
+    check('an existing _templates/.htaccess is left alone', file_get_contents("$site/_templates/.htaccess") === "# mine\n");
     $t = TemplateEngine::forSite($site, $engine);
     check('site copy wins on a name clash', $t->render('sites/t/page.html.twig', ['title' => 'B']) === 'site:B');
     check('other names fall through to the engine', $t->render('only-engine.twig') === 'engine-only');

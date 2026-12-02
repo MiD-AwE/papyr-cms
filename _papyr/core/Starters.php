@@ -12,6 +12,10 @@ namespace Papyr\Core;
  *     "fields": [ { "name": "title", "label": "Title", "type": "text",
  *                   "required": true, "help": "…", "default": "…" }, … ] }
  *
+ * A `select` field also carries "options": a non-empty list of unique strings,
+ * 1–80 characters each; its `default`, if given, must be one of them. vars()
+ * never passes an unlisted value through (ADR-004 E7).
+ *
  * Locations, first wins on a name clash:
  *   {siteRoot}/_templates/starters/{name}/   — site-owned, survives engine upgrades
  *   {engineDir}/templates/starters/{name}/   — engine-owned, replaced with _papyr/
@@ -27,7 +31,11 @@ final class Starters
     public const DIR = 'starters';
 
     /** Field types the Add Page form knows how to render. */
-    public const FIELD_TYPES = ['text', 'textarea', 'html', 'url'];
+    public const FIELD_TYPES = ['text', 'textarea', 'html', 'url', 'select'];
+
+    /** Length bounds for one `select` option, in characters. */
+    private const OPTION_MIN = 1;
+    private const OPTION_MAX = 80;
 
     /** Variables PageWriter or pages.php set themselves; a field may not claim them. */
     public const RESERVED = ['root', 'draft', 'starter', 'theme', 'sections'];
@@ -87,7 +95,9 @@ final class Starters
     /**
      * Clean submitted values against a starter's fields: undeclared keys are
      * dropped, values become trimmed strings (html keeps its inner whitespace),
-     * empty fields take their default.
+     * empty fields take their default. A `select` value must equal one of its
+     * options exactly; anything else — empty, unlisted, not a string — becomes
+     * the field's default (the declared one, else the first option).
      *
      * @throws \InvalidArgumentException unknown starter, or a required field empty
      * @return array<string, string>
@@ -102,6 +112,12 @@ final class Starters
         $missing = [];
         foreach ($starter['fields'] as $f) {
             $raw = $input[$f['name']] ?? '';
+            if ($f['type'] === 'select') {
+                /* The server-side gate: the form's <select> is only UX. Exact
+                   match, no trimming, so an unlisted value never gets through. */
+                $out[$f['name']] = is_string($raw) && in_array($raw, $f['options'], true) ? $raw : $f['default'];
+                continue;
+            }
             $val = is_scalar($raw) ? (string) $raw : '';
             $val = str_replace("\0", '', $f['type'] === 'html' ? $val : trim($val));
             if (strlen($val) > self::MAX_FIELD_BYTES) {
@@ -166,13 +182,40 @@ final class Starters
             if (!in_array($type, self::FIELD_TYPES, true)) {
                 return $refuse("field '{$fname}': unknown type '" . (is_string($type) ? $type : gettype($type)) . "'");
             }
+            $options = [];
+            $default = is_scalar($f['default'] ?? null) ? (string) $f['default'] : '';
+            if ($type === 'select') {
+                $options = $f['options'] ?? null;
+                if (!is_array($options) || $options === [] || !array_is_list($options)) {
+                    return $refuse("field '{$fname}': a select needs \"options\", a non-empty list");
+                }
+                foreach ($options as $o) {
+                    $len = is_string($o) ? mb_strlen($o, 'UTF-8') : 0;
+                    if (!is_string($o) || $len < self::OPTION_MIN || $len > self::OPTION_MAX) {
+                        return $refuse("field '{$fname}': every option must be a string of "
+                            . self::OPTION_MIN . '–' . self::OPTION_MAX . ' characters');
+                    }
+                }
+                if (count(array_unique($options)) !== count($options)) {
+                    return $refuse("field '{$fname}': options must be unique");
+                }
+                if (array_key_exists('default', $f) && $f['default'] !== null) {
+                    if (!is_string($f['default']) || !in_array($f['default'], $options, true)) {
+                        return $refuse("field '{$fname}': default must be one of its options");
+                    }
+                    $default = $f['default'];
+                } else {
+                    $default = $options[0];
+                }
+            }
             $fields[$fname] = [
                 'name'     => $fname,
                 'label'    => is_string($f['label'] ?? null) && $f['label'] !== '' ? $f['label'] : $fname,
                 'type'     => $type,
                 'required' => ($f['required'] ?? false) === true,
                 'help'     => is_string($f['help'] ?? null) ? $f['help'] : '',
-                'default'  => is_scalar($f['default'] ?? null) ? (string) $f['default'] : '',
+                'default'  => $default,
+                'options'  => $options,   // select only; [] for every other type
             ];
         }
         if (!isset($fields['title'])) {

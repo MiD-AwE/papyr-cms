@@ -6,7 +6,7 @@ namespace Papyr\Core;
 /**
  * The one writer of Apache deny rules (.htaccess) for folders the web must
  * never serve: _config/, data/comments/, _trash/ (whole folder) and
- * _templates/ (Twig sources only).
+ * _templates/ (Twig sources, scripts and JSON: TemplateEngine::SITE_DENY).
  *
  * A rule is written only when the folder's .htaccess is missing; an existing
  * file is never touched, so a hand-edited rule always wins. Both Apache 2.4

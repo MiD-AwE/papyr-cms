@@ -1,6 +1,34 @@
 # Changelog
 
-## 0.2.0 — unreleased
+## 0.2.1 — 2026-12-02
+
+Engine pass (MID-10): section discovery, section position, the `select` field type, and the
+wider `_templates/` deny rule. `Version::ENGINE` is `0.2.1`, so a plugin can require
+`>=0.2.1` for any of these.
+
+### Added
+- **Section discovery** (ADR-004 E1): `sections/list.html.twig` renders any section type whose
+  `{type}.html.twig` exists in `{siteRoot}/_templates/sections/` or the engine's
+  `templates/sections/` (site first; `^[a-z0-9-]{1,40}$`, no `_`-prefixed names, not `list`).
+  New `Papyr\Core\Sections`, exposed to Twig as `papyr_sections()`. A site no longer copies
+  `list.html.twig` to add a section; a type with no `.css` is fine.
+- **Section position** (E2): each section receives `i` and `n` beside `s`; the engine's four
+  sections carry `id="ps-{type}-{i}"`, so two bands of one type never share an id.
+- **`select` field type** for starters (ADR-004 E7s): validated `options`, `default` among them;
+  `Starters::vars()` never passes an unlisted value. Add Page renders a `<select>`.
+
+### Changed
+- **`_templates/.htaccess`** (E9): the engine now writes `\.(twig|php|phtml|json)$` instead of
+  `\.twig$` for a new `_templates/`. An existing file is still never touched — **check yours**
+  (UPGRADING.md, *Web server permissions*).
+- Engine sections' root elements gain an `id` attribute when rendered through `list.html.twig`;
+  their markup is otherwise unchanged.
+
+### Upgrade notes
+- A site copy of `list.html.twig` that calls `papyr_sections()` fails to render on an older
+  engine (UPGRADING.md).
+
+## 0.2.0 — not released on its own; included in 0.2.1
 
 ### Added
 - **Site-owned `_config/`** (ADR-002 Phase B): `sites.json`, `secret.php` and `invite.php` live in

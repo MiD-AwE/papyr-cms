@@ -4,11 +4,14 @@
   Generation time only: the output is plain HTML/CSS, no Twig at request time.
 
   SITE-OWNED COPY of _papyr/templates/sections/list.html.twig. It differs in
-  three ways; an engine change to that file will not reach this site until this
-  copy is updated by hand (see ADR-004 §5 — engine proposal E1/E2 would remove
-  the need for the fork).
+  the ways below; an engine change to that file will not reach this site until
+  this copy is updated by hand. E1/E2 are done in the engine but did not end
+  the fork: points 2 and 3, the scroll reveal and the jsFor script map are what
+  keep it (ADR-004 §5).
 
-    1. `known` lists the site's section types as well as the engine's four.
+    1. (No longer a difference.) `known` comes from papyr_sections(), as in
+       the engine copy: every {type}.html.twig present, site and engine
+       (ADR-004 E1). Needs an engine that has papyr_sections() — UPGRADING.md.
     2. Every section is wrapped in one <div class="ps-slot …"> carrying the
        modifier classes (tone / width / pad / align / flip / overlap) that
        _base.css resolves. The slot owns the band background, so tones apply
@@ -27,11 +30,7 @@
     flip     true                                  — reverse a two-column band
     overlap  true                                  — pull up over the band above
 #}
-{% set known = [
-  'hero', 'cards', 'features', 'cta',
-  'banner', 'prose', 'split', 'quote', 'gallery', 'media', 'stats',
-  'steps', 'status', 'log', 'links', 'table', 'canvas', 'mindmap', 'feed'
-] %}
+{% set known = papyr_sections() %}
 {#- types whose default tone is the dark band -#}
 {% set darkTypes = ['hero', 'cta', 'canvas', 'mindmap'] %}
 {#- default inner measure per type; anything unlisted gets 'content' -#}

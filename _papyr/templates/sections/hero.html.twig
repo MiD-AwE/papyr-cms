@@ -5,7 +5,7 @@
 #}
 {% import 'sections/_macros.html.twig' as m %}
 {% set lines = s.headline|default('')|split("\n")|map(l => l|trim)|filter(l => l != '') %}
-<section class="ps-hero{{ s.image.src|default('') ? '' : ' ps-hero--solo' }}">
+<section class="ps-hero{{ s.image.src|default('') ? '' : ' ps-hero--solo' }}"{% if i is defined %} id="ps-hero-{{ i }}"{% endif %}>
   <div class="ps-hero-inner">
     <div class="ps-hero-copy">
 {% if s.kicker|default('') %}

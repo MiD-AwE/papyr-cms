@@ -3,7 +3,7 @@
   s: { title?, cards: [{heading, tone? (a|b|c), body?, items?: [string], note?}], foot? }
   tone a = theme-hued slate, b = accent2, c = accent (the homepage's three heads).
 #}
-<section class="ps-cards">
+<section class="ps-cards"{% if i is defined %} id="ps-cards-{{ i }}"{% endif %}>
 {% if s.title|default('') %}
   <h2 class="ps-cards-title">{{ s.title }}</h2>
 {% endif %}

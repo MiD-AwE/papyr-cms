@@ -9,8 +9,10 @@ declare(strict_types=1);
  *
  * Covers (each must be 403, and PHP inside must never run):
  *   - Twig sources in _papyr/templates/ (tracked .htaccess) — other files there still 200
- *   - Twig sources in a hand-made _templates/ — rule added on the first page boot,
- *     an existing .htaccess left alone
+ *   - a hand-made _templates/ — rule added on the first page boot, denying
+ *     .twig, .php, .phtml and .json (ADR-004 E9) while CSS there stays 200;
+ *     a .php there never runs; an existing .htaccess is left alone, including
+ *     an older engine's twig-only rule
  *   - _config/ (sites.json, secret.php), data/comments/*.json, _trash/ (any file)
  *   - plugin entries and manifests (Phase D rule), plugin assets still 200
  *   - a normal page still renders with the nav under Apache
@@ -25,6 +27,7 @@ use Papyr\Core\Comments;
 use Papyr\Core\DenyRule;
 use Papyr\Core\PageWriter;
 use Papyr\Core\Scanner;
+use Papyr\Core\TemplateEngine;
 
 [$tmp, $site, $base] = buildSite('test-admin-pass');
 ini_set('error_log', "$tmp/cli-errors.log");
@@ -38,6 +41,12 @@ try {
     mkdir("$site/_templates/starters/mine", 0755, true);
     file_put_contents("$site/_templates/starters/mine/page.html.twig", '{{ secret_template }}');
     file_put_contents("$site/_templates/starters/mine/starter.json", '{"label":"Mine","fields":[{"name":"title"}]}');
+    /* A script beside the templates, as make-demo.php is on a real site. If the
+       rule does not cover it, Apache runs it and the marker comes back. */
+    file_put_contents("$site/_templates/run-me.php", '<?php echo "RAN-" . (6 * 7);');
+    file_put_contents("$site/_templates/run-me.phtml", '<?php echo "RAN-" . (6 * 7);');
+    mkdir("$site/_templates/sections", 0755, true);
+    file_put_contents("$site/_templates/sections/note.css", '/* note */');
 
     echo "control\n";
     check('_templates/ has no rule before any page boots', !is_file("$site/_templates/.htaccess"));
@@ -54,6 +63,31 @@ try {
     check('rule is narrow: tokens.css still 200', $status('_papyr/templates/cms/tokens.css') === 200);
     check('first page boot wrote _templates/.htaccess', is_file("$site/_templates/.htaccess"));
     check('site template (.twig): 403', $status('_templates/starters/mine/page.html.twig') === 403);
+    check('the written rule is the wide one', str_contains((string) file_get_contents("$site/_templates/.htaccess"),
+        '<FilesMatch "' . TemplateEngine::SITE_DENY . '">') && TemplateEngine::SITE_DENY === '\.(twig|php|phtml|json)$');
+    [$st, , $body] = http("$U/_templates/run-me.php");
+    check('site script (.php): 403, and it did not run', $st === 403 && !str_contains($body, 'RAN-42'), "HTTP $st");
+    [$st, , $body] = http("$U/_templates/run-me.phtml");
+    check('site script (.phtml): 403, and it did not run', $st === 403 && !str_contains($body, 'RAN-42'), "HTTP $st");
+    check('site starter manifest (.json): 403', $status('_templates/starters/mine/starter.json') === 403);
+    check('rule is narrow: a section\'s CSS in _templates/ still 200', $status('_templates/sections/note.css') === 200);
+    /* Negative control: without a rule the script runs. This is the exposure
+       the wide rule exists for, shown rather than assumed. */
+    rename("$site/_templates/.htaccess", "$tmp/site-ht-away");
+    [$st, , $body] = http("$U/_templates/run-me.php");
+    check('negative control: with no rule the site script runs', $st === 200 && str_contains($body, 'RAN-42'), "HTTP $st");
+    rename("$tmp/site-ht-away", "$site/_templates/.htaccess");
+
+    /* An older engine wrote a twig-only rule. DenyRule never touches an
+       existing file, so it stays twig-only — and the script stays reachable.
+       That is why UPGRADING.md tells site owners to check theirs. */
+    $old = DenyRule::body('older engine', '\.twig$');
+    file_put_contents("$site/_templates/.htaccess", $old);
+    http("$U/plain.php");
+    check('an older twig-only rule is left exactly as it was', file_get_contents("$site/_templates/.htaccess") === $old);
+    [$st, , $body] = http("$U/_templates/run-me.php");
+    check('…so under it the script is still reachable (the UPGRADING.md case)', $st === 200 && str_contains($body, 'RAN-42'), "HTTP $st");
+
     file_put_contents("$site/_templates/.htaccess", "# hand-edited\n");
     http("$U/plain.php");
     check('an existing _templates/.htaccess is never overwritten', file_get_contents("$site/_templates/.htaccess") === "# hand-edited\n");
