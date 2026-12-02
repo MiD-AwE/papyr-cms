@@ -38,6 +38,15 @@ Claim nodes hang off the page that owns the topic, and a **draft** page is not o
 visitor's map — so a drafted report page shows no claim nodes to anyone but a signed-in
 admin. That is by design, and it is why `demo/` is written as drafts (ADR-004 §7).
 
+## A site copy of `list.html.twig` that calls `papyr_sections()`
+
+A site copy of `_templates/sections/list.html.twig` that sets
+`{% set known = papyr_sections() %}` needs an engine that has `papyr_sections()` — the
+section-discovery release (see `CHANGELOG.md`) or later. Against an older engine every
+page built from sections fails to render (*Unknown "papyr_sections" function*), so Add
+Page refuses it. Upgrade the engine before deploying such a copy; going back, put a fixed
+`known` list in its place.
+
 ## Web server permissions
 
 Secret files are `0640`, group = the web server's group (XAMPP: `daemon`; Debian/Ubuntu: `www-data`).
