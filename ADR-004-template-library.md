@@ -264,9 +264,11 @@ remove the second layer and leave the first, which is the weaker of the two.
    alongside `_config/` and `data/comments/`, and `_plugins/` **and `_templates/`**
    alongside `_papyr/plugins/`. `.htaccess` files are Apache-only, and `_templates/`
    now holds three CLI scripts as well as the Twig sources — one of which writes pages.
-   **Still outstanding.** `UPGRADING.md`'s prose was corrected to describe the wider
-   `_templates/` rule (it still claimed twig-only), but the `nginx` block itself is two
-   added `location` lines that nobody has asked for yet, so it was left alone.
+   **Done** (authorised 2026-12-02). `UPGRADING.md`'s prose was corrected earlier to
+   describe the wider `_templates/` rule; its `nginx` block now has the two `location`
+   lines. `_plugins/` was already there. `_templates/` is a `^~` prefix with a nested
+   deny, not a bare regex, so a site's own `\.php$` handler cannot win on order.
+   Untested: no nginx here, so these lines have been read, not run.
 
 4. **Nothing, to keep `demo/` off production** — but know why. The eight demo pages are
    written as drafts (`make-demo.php` default; `--publish` overrides), so they are

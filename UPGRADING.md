@@ -57,7 +57,15 @@ location ^~ /data/comments/ { deny all; }
 location ^~ /_trash/        { deny all; }
 location ~ \.twig$          { deny all; }
 location ~ ^/(_papyr/plugins|_plugins)/.*\.(php|phtml|json)$ { deny all; }
+location ^~ /data/research/    { deny all; }
+location ^~ /_templates/       { location ~ \.(twig|php|phtml|json)$ { deny all; } }
 ```
+
+`data/research/` holds claims that may be private, so it is denied outright, like
+`_config/`. `_templates/` holds the starters, the band kit and CLI scripts, one of which
+writes pages: the `^~` prefix keeps any `location ~ \.php$` handler elsewhere in your
+config from ever running a script there, and the nested rule denies source and scripts
+while the band kit's CSS and JS stay served — the same split as `_templates/.htaccess`.
 
 Writable by the web server's group (`daemon` / `www-data` below; it's the same lesson as the
 secret files, and the next install shouldn't have to rediscover it):

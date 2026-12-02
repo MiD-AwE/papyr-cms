@@ -13,8 +13,9 @@
 #         reason for it to be fetchable and it keeps this rule the same shape as
 #         the one at _plugins/.htaccess.
 #
-# Nginx ignores this file. UPGRADING.md lists the equivalent locations; add
-# _templates/ there alongside _plugins/ and data/research/.
+# Nginx ignores this file. UPGRADING.md lists the equivalent nginx location
+# (a ^~ /_templates/ prefix with this same extension list) under Web server
+# permissions.
 <FilesMatch "\.(twig|php|phtml|json)$">
     <IfModule mod_authz_core.c>
         Require all denied

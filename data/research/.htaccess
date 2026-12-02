@@ -3,8 +3,8 @@
 # admin. That protection is worthless if the JSON itself is fetchable, so this
 # folder is never served. The plugins read it from disk.
 #
-# Nginx ignores this file. UPGRADING.md lists the equivalent locations; add
-# data/research/ there alongside _config/ and data/comments/.
+# Nginx ignores this file. UPGRADING.md lists the equivalent nginx location
+# (location ^~ /data/research/ { deny all; }) under Web server permissions.
 <IfModule mod_authz_core.c>
     Require all denied
 </IfModule>

@@ -432,9 +432,9 @@ In priority order:
    the line does not travel with the branch — which is why it is also in
    `_papyr/config/sites.json.example` and in `UPGRADING.md` under *Boot plugins
    are opt-in* (authorised 2026-12-01), the two places a clone can find it.
-   Still outstanding: ADR-004 §7 item 3, the two `nginx` `location` lines for
-   `data/research/` and `_templates/`. `UPGRADING.md`'s prose about the
-   `_templates/` rule was corrected; its `nginx` block was not touched.
+   ADR-004 §7 item 3 is **done** (2026-12-02): `UPGRADING.md`'s `nginx` block
+   denies `data/research/` and `_templates/` source/scripts, alongside the
+   existing `_plugins/` line. Not run against a real nginx.
 
 ---
 
