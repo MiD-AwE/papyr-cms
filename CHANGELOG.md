@@ -1,5 +1,23 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- **Nav filter box** (ADR-005 §5, step 1): a "Filter pages…" box at the top of the sidebar
+  narrows the tree as you type, matching page titles and the folder names above them. It
+  only hides pages and never reorders them. Matching folders stay, empty ones fold away,
+  the current page always stays visible, and "No pages match" offers *Show all*. Escape
+  clears the box first; a second Escape still closes the mobile drawer. The filter lasts for
+  the browser tab (`sessionStorage`) and is never put in the URL or sent to the server.
+  Without JavaScript the box stays hidden and the full nav shows.
+- Tag chips are wired but stay hidden until pages carry tags: `papyrNavTree()` writes
+  `data-tags` on a page item when its node has `tags`, which the Scanner will supply in the
+  next ADR-005 step.
+
+### Upgrade notes
+- `nav.php` is site-owned. A site with its own `nav.php` gets no filter until it copies the
+  filter region, its CSS block and its script from this one. Nothing else changes.
+
 ## 0.2.1 — 2026-12-02
 
 Engine pass (MID-10): section discovery, section position, the `select` field type, and the

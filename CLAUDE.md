@@ -264,6 +264,7 @@ Site-owned, and the engine tests do **not** cover these (they build scratch site
 - Test: `php _papyr/tests/panel-test.php` — throw-away subfolder site over HTTP; panel per role, `window.PAPYR`, context groups, drafts, read-only, cookie path.
 - Pages boot before output: `define('PAPYR_DEFER_NAV', true);` + walk-up `require_once` above `<!DOCTYPE>`, then `<?php papyr_nav(); ?>` after `<body>`. Without the define, the last line of nav.php renders immediately (legacy pages keep working, but only get a session while PHP is still buffering output).
 - Missing `_papyr/` → `error_log()` and return; `papyr_nav()` renders nothing (no fatal).
+- **Nav filter (ADR-005 §5, built 2026-12-07):** `#pn-filter` box above `#pn-tree`, emitted `hidden` and revealed by script (no JS → full tree, no dead control). Matches title + ancestor folder names + `data-tags`; tag chips (`#pn-chips`) render only when some page `<li>` has `data-tags`, which `papyrNavTree()` writes from `node['tags']` (empty until the Scanner reads `papyr:tags`). Only hides `<li>`s — never reorders. Active page always shown; first Escape clears, second falls through to the drawer. State in `sessionStorage` key `papyr-nav-filter:{basePath}`, never URL/server. Not covered by `panel-test.php` yet.
 
 ---
 

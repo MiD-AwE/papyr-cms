@@ -169,7 +169,11 @@ function papyrNavTree(array $nodes, string $active, int $depth = 0, string $urlB
             $href  = $urlBase . htmlspecialchars($node['path'], ENT_QUOTES, 'UTF-8');
             $label = htmlspecialchars($node['title'], ENT_QUOTES, 'UTF-8');
             $cls   = ($node['path'] === $active) ? ' class="pn-active"' : '';
-            echo "<li{$cls}><a href=\"{$href}\">{$label}</a></li>";
+            // Tags for the nav filter (ADR-005 §5.1). Empty until the Scanner reads
+            // papyr:tags; the attribute is simply left off when there are none.
+            $tags  = array_filter((array) ($node['tags'] ?? []), 'is_string');
+            $data  = $tags === [] ? '' : ' data-tags="' . htmlspecialchars(implode(' ', $tags), ENT_QUOTES, 'UTF-8') . '"';
+            echo "<li{$cls}{$data}><a href=\"{$href}\">{$label}</a></li>";
         }
     }
 }
@@ -355,6 +359,59 @@ body {
   margin-left: 220px;
 }
 
+/* ==============================================================
+   Nav filter (ADR-005 §5) — hides pages, never rearranges them.
+   Emitted hidden; the script below reveals it, so without JS the
+   visitor sees the full tree and no dead control.
+   ============================================================== */
+.pn-filter {
+  padding: .6rem .8rem .5rem;
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+.pn-filter[hidden] { display: none; }
+.pn-filter input {
+  width: 100%; box-sizing: border-box;
+  font: inherit; font-size: .68rem; letter-spacing: .04em;
+  color: var(--text);
+  background: color-mix(in srgb, var(--text) 4%, transparent);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: .42rem .55rem;
+}
+.pn-filter input::placeholder { color: var(--text-dim); opacity: .7; }
+.pn-filter input:focus {
+  outline: none;
+  border-color: color-mix(in srgb, var(--accent) 60%, transparent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 18%, transparent);
+}
+.pn-chips { display: flex; flex-wrap: wrap; gap: .3rem; margin-top: .45rem; }
+.pn-chips[hidden] { display: none; }
+.pn-chips button {
+  font: inherit; font-size: .58rem; letter-spacing: .06em;
+  color: var(--text-dim); background: none; cursor: pointer;
+  border: 1px solid var(--border); border-radius: 999px;
+  padding: .16rem .5rem;
+}
+.pn-chips button:hover { color: var(--text); }
+.pn-chips button[aria-pressed="true"] {
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 60%, transparent);
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+}
+.pn-empty {
+  padding: .6rem 1rem; font-size: .66rem; color: var(--text-dim);
+}
+.pn-empty[hidden] { display: none; }
+.pn-empty button {
+  font: inherit; color: var(--accent); background: none; border: 0;
+  padding: 0; cursor: pointer; text-decoration: underline;
+}
+.pn-sr {
+  position: absolute; width: 1px; height: 1px; overflow: hidden;
+  clip: rect(0 0 0 0); white-space: nowrap;
+}
+
 /* Drawer footer: settings / unlock entry point (shown in the mobile drawer) */
 .pn-foot { display: none; }
 .pn-foot button {
@@ -391,6 +448,7 @@ body {
     display: block; position: fixed; inset: 0; z-index: 540; background: rgb(0 0 0 / .45);
   }
   .pn-tree a { font-size: .85rem; padding: .7rem 1rem; }
+  .pn-filter input { font-size: 16px; }
   .pn-foot { display: block; }
 
   /* Settings live in the drawer on phones; the floating gear steps aside.
@@ -408,6 +466,12 @@ body {
   <div class="pn-brand">
     <a href="<?= htmlspecialchars($_papyrUrlBase, ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars($_papyrLabel, ENT_QUOTES, 'UTF-8') ?></a>
   </div>
+  <div class="pn-filter" id="pn-filter" role="search" hidden>
+    <input type="search" id="pn-filter-input" placeholder="Filter pages…" aria-label="Filter pages" aria-controls="pn-tree" autocomplete="off" spellcheck="false">
+    <div class="pn-chips" id="pn-chips" role="group" aria-label="Filter by tag" hidden></div>
+    <p class="pn-sr" id="pn-filter-status" role="status" aria-live="polite"></p>
+  </div>
+  <p class="pn-empty" id="pn-empty" hidden>No pages match. <button type="button" id="pn-empty-all">Show all</button></p>
   <ul class="pn-tree" id="pn-tree">
     <?php papyrNavTree($_papyrTree, $_papyrActive, 0, $_papyrUrlBase) ?>
   </ul>
@@ -432,6 +496,136 @@ body {
     if (btn) { btn.setAttribute('aria-expanded', String(open)); btn.textContent = open ? '✕' : '☰'; }
   };
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') papyrToggleNav(false); });
+}());
+</script>
+
+<script>
+/* Nav filter (ADR-005 §5). Text matches a page's title, its tags and the names
+   of the folders it sits in (so "docs" shows everything under Docs); a chip narrows
+   to one tag; both combine with AND. Folders stay while any page below them
+   matches. The active page always shows. Nothing leaves the browser tab: the
+   filter lives in sessionStorage only, never in the URL or on the server. */
+(function () {
+  var box = document.getElementById('pn-filter');
+  var input = document.getElementById('pn-filter-input');
+  var chipRow = document.getElementById('pn-chips');
+  var status = document.getElementById('pn-filter-status');
+  var empty = document.getElementById('pn-empty');
+  var tree = document.getElementById('pn-tree');
+  if (!box || !input || !tree) return;
+
+  var pages = Array.prototype.slice.call(tree.querySelectorAll('li:not(.pn-dir)'));
+  var dirs = Array.prototype.slice.call(tree.querySelectorAll('li.pn-dir'));
+  if (!pages.length) return;   // nothing to filter: leave the box hidden
+
+  var key = 'papyr-nav-filter:' + ((window.PAPYR && window.PAPYR.basePath) || '');
+  var state = { q: '', tag: '' };
+  try {
+    var saved = JSON.parse(sessionStorage.getItem(key) || 'null');
+    if (saved && typeof saved.q === 'string') state.q = saved.q;
+    if (saved && typeof saved.tag === 'string') state.tag = saved.tag;
+  } catch (e) { /* storage blocked or corrupt: start clear */ }
+
+  function tagsOf(li) {
+    var t = li.getAttribute('data-tags');
+    return t ? t.split(' ') : [];
+  }
+
+  // Searchable text per page, built once: title + folder names above it.
+  var haystack = pages.map(function (li) {
+    var parts = [li.textContent];
+    for (var n = li.parentElement; n && n !== tree; n = n.parentElement) {
+      if (n.classList && n.classList.contains('pn-dir')) {
+        var label = n.querySelector(':scope > .pn-dir-label');
+        if (label) parts.push(label.textContent);
+      }
+    }
+    return parts.join(' ').toLowerCase();
+  });
+
+  // Chips: only when some visible page carries a tag (ADR-005 §5.1).
+  var allTags = {};
+  pages.forEach(function (li) { tagsOf(li).forEach(function (t) { allTags[t] = true; }); });
+  var tagList = Object.keys(allTags).sort();
+  if (state.tag && !allTags[state.tag]) state.tag = '';
+  var chips = [];
+  if (tagList.length && chipRow) {
+    [''].concat(tagList).forEach(function (t) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = t || 'All';
+      b.setAttribute('data-tag', t);
+      b.addEventListener('click', function () {
+        if (t === '') { state.q = ''; input.value = ''; state.tag = ''; }
+        else { state.tag = state.tag === t ? '' : t; }
+        apply();
+      });
+      chipRow.appendChild(b);
+      chips.push(b);
+    });
+    chipRow.hidden = false;
+  }
+
+  function save() {
+    try {
+      if (state.q || state.tag) sessionStorage.setItem(key, JSON.stringify(state));
+      else sessionStorage.removeItem(key);
+    } catch (e) { /* ignore */ }
+  }
+
+  function apply() {
+    var q = state.q.trim().toLowerCase();
+    var active = !!(q || state.tag);
+    var matched = 0;
+
+    pages.forEach(function (li, idx) {
+      var ok = true;
+      if (active) {
+        var tags = tagsOf(li);
+        var text = haystack[idx] + ' ' + tags.join(' ');
+        ok = (!q || text.indexOf(q) !== -1) && (!state.tag || tags.indexOf(state.tag) !== -1);
+      }
+      if (ok) matched++;
+      // The active page always shows, so the visitor never loses their place.
+      li.hidden = !(ok || li.classList.contains('pn-active'));
+    });
+
+    // Deepest folders first, so a parent sees its children's final state.
+    for (var i = dirs.length - 1; i >= 0; i--) {
+      var d = dirs[i];
+      var visible = !active || !!d.querySelector('li:not(.pn-dir):not([hidden])');
+      d.hidden = !visible;
+    }
+
+    chips.forEach(function (b) {
+      var t = b.getAttribute('data-tag');
+      b.setAttribute('aria-pressed', String(t === '' ? !active : t === state.tag));
+    });
+
+    if (empty) empty.hidden = !(active && matched === 0);
+    if (status) status.textContent = active ? matched + (matched === 1 ? ' page matches' : ' pages match') : '';
+    save();
+  }
+
+  input.value = state.q;
+  input.addEventListener('input', function () { state.q = input.value; apply(); });
+  input.addEventListener('keydown', function (e) {
+    // First Escape clears the filter; with nothing to clear it falls through
+    // to the drawer's own Escape handler (ADR-005 §5.3).
+    if (e.key === 'Escape' && (input.value || state.tag)) {
+      e.stopPropagation();
+      input.value = ''; state.q = ''; state.tag = '';
+      apply();
+    }
+  });
+  var all = document.getElementById('pn-empty-all');
+  if (all) all.addEventListener('click', function () {
+    input.value = ''; state.q = ''; state.tag = '';
+    apply(); input.focus();
+  });
+
+  box.hidden = false;
+  apply();
 }());
 </script>
 

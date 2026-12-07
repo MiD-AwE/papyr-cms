@@ -1,6 +1,6 @@
 # ADR-005 — Page Tags, the Nav Filter, Title Order, Pins, and Marker Authoring
 
-**Status:** Proposed. No code written yet. · **Date:** 2026-12-07
+**Status:** Proposed. Step 1 built: the nav filter box (§5) in `nav.php`, 2026-12-07. Scanner, writer and admin parts not started. · **Date:** 2026-12-07
 **Author intent captured by:** design conversation with Chuck (MiD-AwE). The decisions in §2 are his.
 **Builds on:** ADR-001 §4 (NavBuilder is read-only and derived at render time), ADR-001 §5 (the in-file draft marker), ADR-002 §5 (the `papyr()` context and `window.PAPYR`).
 **Context:** This is part of "stage two" of `nav.php`, which keeps what the nav does and redesigns how it looks, including a collapsible rail and a new home for Settings. That visual work gets its own ADR. This one covers only categorization.
@@ -246,7 +246,9 @@ Proposals. Each one is small and mirrors existing draft handling.
 
 ### 5.3 Matching
 
-- **Text:** case-insensitive substring match against the page title and its tags.
+- **Text:** case-insensitive substring match against the page title, its tags, and the
+  names of the folders it sits in, so typing a folder name ("docs") shows that folder's
+  pages. *(Folder names added while building, 2026-12-07.)*
 - **Chips:** a single choice. Picking a chip shows only pages with that tag. Picking it
   again, or picking **All**, clears it. Text and chip combine with AND.
 - **Folders:** a folder stays visible when any page below it matches, and is hidden when
