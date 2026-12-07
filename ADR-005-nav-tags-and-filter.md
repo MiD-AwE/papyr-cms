@@ -1,6 +1,6 @@
 # ADR-005 — Page Tags, the Nav Filter, Title Order, Pins, and Marker Authoring
 
-**Status:** Proposed. Built 2026-12-07: step 1, the nav filter box (§5); step 2, the Scanner, NavBuilder and nav pins (§3, §3a, §3b, §4, plus §6.4's read-side cleaning). Not started: `setMarker()` and the admin fields (§6.1–6.3). · **Date:** 2026-12-07
+**Status:** Proposed. Built 2026-12-07: step 1, the nav filter box (§5); step 2, the Scanner, NavBuilder and nav pins (§3, §3a, §3b, §4, plus §6.4's read-side cleaning); step 3, `PageWriter::setMarker()` (§6.3–6.4). Not started: the admin fields (§6.1 Add Page, §6.2 dashboard rows) and the `pages.php` action that calls `setMarker()`. · **Date:** 2026-12-07
 **Author intent captured by:** design conversation with Chuck (MiD-AwE). The decisions in §2 are his.
 **Builds on:** ADR-001 §4 (NavBuilder is read-only and derived at render time), ADR-001 §5 (the in-file draft marker), ADR-002 §5 (the `papyr()` context and `window.PAPYR`).
 **Context:** This is part of "stage two" of `nav.php`, which keeps what the nav does and redesigns how it looks, including a collapsible rail and a new home for Settings. That visual work gets its own ADR. This one covers only categorization.
@@ -335,6 +335,10 @@ one code path and one set of tests.
   the original bytes back** and fail. This is the safety net `setDraft()` already has.
 - **Touches nothing else:** the rest of the file is byte-for-byte identical before and
   after.
+- **Malformed markers are refused (added while building):** a marker of that name that
+  spans lines or contains `<`/`>` has its `-->` somewhere later in the page, so replacing
+  or removing it would delete the page content in between. `setMarker()` refuses (422,
+  "fix it by hand") and leaves the file untouched. Other markers on the page still work.
 
 ### 6.4 Cleaning values (new safety rule)
 

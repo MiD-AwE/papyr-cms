@@ -7,12 +7,11 @@ class PageWriter
 {
     /** Exception codes callers may map to HTTP statuses (pages.php does). */
     public const ERR_EXISTS    = 409;   // create: the path is already taken
-    public const ERR_NOT_FOUND = 404;   // setDraft / trash: no such page
+    public const ERR_NOT_FOUND = 404;   // setMarker / setDraft / trash: no such page
     public const ERR_REFUSED   = 422;   // the write would be unsafe or cannot be placed
 
     /** The marker Scanner looks for in a page's first 4 KB. */
     public const DRAFT_MARKER = '<!-- papyr:draft -->';
-    private const DRAFT_RE    = '/<!--\s*papyr:draft\s*-->/i';
     private const SCAN_BYTES  = 4096;   // Scanner::TITLE_READ_BYTES
 
     private TemplateEngine $engine;
@@ -187,21 +186,47 @@ class PageWriter
         return $vars;
     }
 
+    /** Markers setMarker() may write (ADR-005 §6.3). New names are added deliberately, one ADR each. */
+    public const MARKERS = ['draft', 'pin', 'title', 'tags'];
+
     /*
      * Promote ($draft = false) or demote ($draft = true) a page by editing
      * only its draft marker (ADR-002 §7.1). Works on any page, hand-made or not.
-     *
-     * Demote puts the marker right after <body>, else after <head>, else after
-     * the page's opening PHP block, else at the top of a file with no leading
-     * PHP; the spot must lie in the first 4 KB, where Scanner looks
-     * (ERR_REFUSED otherwise). Promote removes every marker (a marker on its
-     * own line takes the line with it).
-     *
-     * The page's "manually edited" flag is kept as it was: this edit is
-     * Papyr's own, not a hand edit. Returns false when nothing needed to change.
+     * Now a thin wrapper: setMarker() holds the placement, verify and restore.
      */
     public function setDraft(string $relPath, bool $draft): bool
     {
+        return $this->setMarker($relPath, 'draft', $draft ? '' : null);
+    }
+
+    /*
+     * Set, replace or remove one Papyr marker in a page, touching nothing else
+     * in the file (ADR-005 §6.3). Works on any page, hand-made or not.
+     *
+     *   $value null           remove every marker of that name
+     *   draft  any string      <!-- papyr:draft -->
+     *   pin    '' or '1'–'99'  <!-- papyr:pin --> / <!-- papyr:pin: N --> (other text → bare pin)
+     *   title  text           <!-- papyr:title: … -->  cleaned by Scanner::cleanLabel()
+     *   tags   "a, b"         <!-- papyr:tags: a, b --> normalised by Scanner::normalizeTags()
+     * A title or tags value that is empty after cleaning removes the marker.
+     *
+     * Placement: an existing marker of that name (first 4 KB) is replaced in
+     * place. A new one goes right after the other Papyr markers if the page
+     * has any, else where the draft marker always went: after <body>, else
+     * <head>, else after the opening PHP block, else at the top — always
+     * inside the first 4 KB the Scanner reads (ERR_REFUSED otherwise).
+     *
+     * Verify and restore: after writing, the page is rescanned and the
+     * manifest must show the intended value; if not, the original bytes go
+     * back and this fails with ERR_REFUSED. The page's "manually edited" flag
+     * is kept as it was: this edit is Papyr's own. Returns false when nothing
+     * needed to change.
+     */
+    public function setMarker(string $relPath, string $name, ?string $value): bool
+    {
+        if (!in_array($name, self::MARKERS, true)) {
+            throw new \InvalidArgumentException("PageWriter: unknown marker '{$name}'");
+        }
         $this->guardPath($relPath);
         $absPath = $this->siteRoot . '/' . $relPath;
         if (!is_file($absPath)) {
@@ -212,32 +237,53 @@ class PageWriter
         if ($src === false) {
             $this->fail("could not read {$relPath}", $absPath);
         }
-        $isDraft = (bool) preg_match(self::DRAFT_RE, substr($src, 0, self::SCAN_BYTES));
 
-        if ($draft) {
-            if ($isDraft) {
+        [$mark, $expect] = self::markerFor($name, $value);
+        $body = self::markerPattern($name);
+        $re   = '/' . $body . '/is';
+
+        // A marker the writer would replace or remove must be one line of plain
+        // text. One that runs across lines or holds markup is malformed (its
+        // "-->" is somewhere later in the page), and replacing it would delete
+        // the page content in between. That is a job for a human.
+        if (preg_match_all($re, $src, $found)) {
+            foreach ($found[0] as $existing) {
+                if (preg_match('/[\r\n<>]/', substr($existing, 4, -3))) {
+                    $this->fail("the {$name} marker in {$relPath} is malformed (it spans lines or holds markup); fix it by hand", $absPath, null, self::ERR_REFUSED);
+                }
+            }
+        }
+
+        if ($mark === null) {
+            if (!preg_match($re, $src)) {
                 return false;
             }
-            $new = self::insertMarker($src);
-            if ($new === null) {
-                $this->fail("no place for the draft marker in the first 4 KB of {$relPath}; add " . self::DRAFT_MARKER . ' by hand', $absPath, null, self::ERR_REFUSED);
+            // A marker alone on its line takes the line with it; inline ones go alone.
+            $new = (string) preg_replace('/^[ \t]*' . $body . '[ \t]*\R/mis', '', $src);
+            $new = (string) preg_replace($re, '', $new);
+        } elseif (preg_match($re, $src, $m, PREG_OFFSET_CAPTURE) && $m[0][1] + strlen($m[0][0]) <= self::SCAN_BYTES) {
+            if ($m[0][0] === $mark) {
+                return false;
+            }
+            $new = substr($src, 0, $m[0][1]) . $mark . substr($src, $m[0][1] + strlen($m[0][0]));
+            if ($m[0][1] + strlen($mark) > self::SCAN_BYTES) {
+                $this->fail("the {$name} marker in {$relPath} would move past the first 4 KB; edit it by hand", $absPath, null, self::ERR_REFUSED);
             }
         } else {
-            if (!preg_match(self::DRAFT_RE, $src)) {
-                return false;
+            $new = self::insertMarker($src, $mark);
+            if ($new === null) {
+                $this->fail("no place for the {$name} marker in the first 4 KB of {$relPath}; add {$mark} by hand", $absPath, null, self::ERR_REFUSED);
             }
-            $new = (string) preg_replace('/^[ \t]*<!--\s*papyr:draft\s*-->[ \t]*\R/mi', '', $src);
-            $new = (string) preg_replace(self::DRAFT_RE, '', $new);
         }
 
         if (@file_put_contents($absPath, $new, LOCK_EX) === false) {
             $this->fail("could not write {$relPath}", $absPath);
         }
         $after = $this->scanner->getPages($this->siteKey, true)[$relPath] ?? [];
-        if (!empty($after['draft']) !== $draft) {
+        if (!self::verified($name, $expect, $after)) {
             @file_put_contents($absPath, $src, LOCK_EX);
             $this->scanner->getPages($this->siteKey, true);
-            $this->fail("the draft marker in {$relPath} was not picked up; file restored", $absPath, null, self::ERR_REFUSED);
+            $this->fail("the {$name} marker in {$relPath} was not picked up; file restored", $absPath, null, self::ERR_REFUSED);
         }
         if (!empty($before['cms_managed']) && empty($before['manually_edited'])) {
             $this->scanner->markManaged($this->siteKey, $relPath, ['manually_edited' => false]);
@@ -245,11 +291,67 @@ class PageWriter
         return true;
     }
 
-    /** $src with the draft marker inserted where Scanner will see it, or null. */
-    private static function insertMarker(string $src): ?string
+    /**
+     * The exact marker text to write (null = remove) and what the manifest
+     * must then hold for it (ADR-005 §6.4: values are cleaned here, before
+     * they ever reach the file).
+     * @return array{0: ?string, 1: mixed}
+     */
+    private static function markerFor(string $name, ?string $value): array
     {
-        $mark  = self::DRAFT_MARKER;
+        if ($value === null) {
+            return [null, null];
+        }
+        switch ($name) {
+            case 'draft':
+                return ['<!-- papyr:draft -->', true];
+            case 'pin':
+                $pin = Scanner::parsePin(trim($value));
+                return [$pin === true ? '<!-- papyr:pin -->' : "<!-- papyr:pin: {$pin} -->", $pin];
+            case 'title':
+                $title = Scanner::cleanLabel($value);
+                return $title === '' ? [null, null] : ["<!-- papyr:title: {$title} -->", $title];
+            default: // tags
+                $tags = Scanner::normalizeTags($value);
+                return $tags === [] ? [null, null] : ['<!-- papyr:tags: ' . implode(', ', $tags) . ' -->', $tags];
+        }
+    }
+
+    /** Pattern body (no delimiters) for one marker of $name, as the Scanner reads it. */
+    private static function markerPattern(string $name): string
+    {
+        return $name === 'draft'
+            ? '<!--\s*papyr:draft\s*-->'
+            : '<!--\s*papyr:' . $name . '\b.*?-->';
+    }
+
+    /** Did the rescan see what we meant to write? */
+    private static function verified(string $name, mixed $expect, array $row): bool
+    {
+        return match ($name) {
+            'draft' => !empty($row['draft']) === ($expect === true),
+            'pin', 'tags' => ($row[$name] ?? null) === $expect,
+            // Removing a label leaves the title to <title>/<h1>/filename, which
+            // cannot be predicted here; it only must not still be the marker's.
+            'title' => $expect === null ? true : ($row['title'] ?? null) === $expect,
+        };
+    }
+
+    /**
+     * $src with $mark inserted where Scanner will see it, or null. Next to the
+     * page's other Papyr markers when it has any, so they stay together.
+     */
+    private static function insertMarker(string $src, string $mark = self::DRAFT_MARKER): ?string
+    {
         $limit = self::SCAN_BYTES - strlen($mark) - 1;
+        $head  = substr($src, 0, self::SCAN_BYTES);
+        if (preg_match_all('/<!--\s*papyr:(?:draft|pin|title|tags)\b.*?-->/is', $head, $all, PREG_OFFSET_CAPTURE)) {
+            $last = end($all[0]);
+            $at   = $last[1] + strlen($last[0]);
+            if ($at <= $limit) {
+                return substr($src, 0, $at) . "\n" . $mark . substr($src, $at);
+            }
+        }
         // Skip a leading PHP block: its comments may mention "<body>" (the starters' do).
         $phpEnd = null;
         if (str_starts_with(ltrim($src), '<?')) {

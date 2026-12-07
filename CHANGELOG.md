@@ -25,6 +25,16 @@
   page out of its folder and affect only the sidebar, not the 3D map or the dashboard.
   Pinned items carry a `pn-pinned` class (unstyled).
 
+- **`PageWriter::setMarker($relPath, $name, ?$value)`** (ADR-005 step 3): sets, replaces or
+  removes one `draft` / `pin` / `title` / `tags` marker and changes nothing else in the file.
+  An existing marker is replaced in place; a new one joins the page's other Papyr markers, or
+  goes where the draft marker always went. Values are cleaned before writing (no `-->`, `<?`,
+  line breaks); a title or tags value that is empty after cleaning removes the marker. After
+  writing, the page is rescanned and the original bytes are restored if the change was not
+  picked up. A malformed existing marker (spanning lines or holding markup) is refused rather
+  than risk deleting page content. `setDraft()` is now a wrapper with unchanged behaviour.
+  No UI calls the new names yet.
+
 ### Changed
 - **Title order** (ADR-005 §3a): `<!-- papyr:title: … -->` now wins over `<title>`, then
   `<h1>`, then the filename. It was third. Only a page that has both the marker and a

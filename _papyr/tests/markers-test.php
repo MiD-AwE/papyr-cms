@@ -21,6 +21,11 @@ declare(strict_types=1);
  *     marking pages modified or manually edited
  *   - NavBuilder: carries tags and pin, never changes its alphabetical order,
  *     still drops drafts (a pinned draft included)
+ *   - PageWriter::setMarker (§6.3–6.4): insert / replace in place / remove for
+ *     title, tags, pin, draft; the rest of the file byte-identical; markers
+ *     grouped; values cleaned on write ("-->", "<?php", line breaks); empty
+ *     after cleaning removes; no-ops return false; unknown names refused;
+ *     a write the Scanner can't see is restored; manually_edited kept
  */
 
 if (PHP_SAPI !== 'cli') { exit('CLI only.'); }
@@ -29,6 +34,7 @@ require __DIR__ . '/lib.php';
 require dirname(__DIR__) . '/vendor/autoload.php';
 
 use Papyr\Core\NavBuilder;
+use Papyr\Core\PageWriter;
 use Papyr\Core\Scanner;
 
 $tmp  = sys_get_temp_dir() . '/papyr-markers-' . bin2hex(random_bytes(4));
@@ -140,6 +146,84 @@ try {
     check('no pin → false', ($tree['music']['children']['a.php']['pin'] ?? null) === false);
     check('pinned draft still excluded', !isset($tree['i-draft.php']));
     check('bad pin in a hand-edited manifest → false', (NavBuilder::tree(['x.php' => ['title' => 'X', 'pin' => 'top']])['x.php']['pin'] ?? null) === false);
+
+    echo "PageWriter::setMarker\n";
+    $wsite = "$tmp/wsite";
+    $wman  = "$tmp/wmanifest.json";
+    @mkdir($wsite, 0755, true);
+    $page  = "<?php /* boot; mentions <body> in a comment */ ?>\n<!DOCTYPE html><html><head><title>Tab Title</title></head><body class=\"x\">\n<h1>Hi</h1>\n<p>Body text -- stays.</p>\n</body></html>\n";
+    file_put_contents("$wsite/p.php", $page);
+    $wscanner = new Scanner(['w' => ['root' => $wsite, 'label' => 'W']], $wman, 0);
+    $writer   = new PageWriter($wscanner, 'w', ['root' => $wsite], dirname(__DIR__));
+    $read = fn(): string => (string) file_get_contents("$wsite/p.php");
+    $row  = fn(): array => $wscanner->getPages('w', true)['p.php'] ?? [];
+    $code = function (callable $fn): int {
+        try { $fn(); return 0; } catch (\RuntimeException $e) { return $e->getCode() ?: -1; } catch (\InvalidArgumentException $e) { return -2; }
+    };
+    $without = fn(string $src): string => (string) preg_replace('/^[ \t]*<!--\s*papyr:[a-z]+\b.*?-->[ \t]*\R/mis', '', $src);
+
+    check('title: insert', $writer->setMarker('p.php', 'title', 'Short') === true && ($row()['title'] ?? '') === 'Short');
+    check('… right after <body>', str_contains($read(), "<body class=\"x\">\n<!-- papyr:title: Short -->\n<h1>"));
+    check('… rest of file byte-identical', $without($read()) === $page);
+    check('tags: insert, grouped after the title marker', $writer->setMarker('p.php', 'tags', 'Hope Punk, 2026, hope punk') === true
+        && str_contains($read(), "<!-- papyr:title: Short -->\n<!-- papyr:tags: hope-punk, 2026 -->"));
+    check('… manifest has normalised tags', ($row()['tags'] ?? null) === ['hope-punk', '2026']);
+    check('pin: insert numbered', $writer->setMarker('p.php', 'pin', '3') === true && ($row()['pin'] ?? null) === 3);
+    check('pin: replace in place with bare', $writer->setMarker('p.php', 'pin', '') === true
+        && substr_count($read(), 'papyr:pin') === 1 && ($row()['pin'] ?? null) === true);
+    check('title: replace in place', $writer->setMarker('p.php', 'title', 'Shorter') === true
+        && substr_count($read(), 'papyr:title') === 1 && ($row()['title'] ?? '') === 'Shorter');
+    check('same value again → no-op', $writer->setMarker('p.php', 'title', 'Shorter') === false);
+    check('draft via setDraft joins the group', $writer->setDraft('p.php', true) === true && ($row()['draft'] ?? false) === true
+        && str_contains($read(), "<!-- papyr:pin -->\n<!-- papyr:draft -->"));
+    check('… still byte-identical apart from markers', $without($read()) === $page);
+
+    echo "cleaning on write\n";
+    $writer->setMarker('p.php', 'title', "x --> <?php echo 1; ?>\nline two");
+    $src = $read();
+    preg_match('/<!-- papyr:title: (.*?) -->/', $src, $tm);
+    check('no "-->" smuggled out', substr_count($src, '-->') === substr_count($src, '<!--'), $tm[0] ?? '');
+    check('no "<?" written', !str_contains($tm[1] ?? '', '<'), $tm[1] ?? '');
+    check('no line break', !str_contains($tm[1] ?? "\n", "\n"));
+    check('file still lints', str_contains((string) shell_exec(escapeshellarg(PHP_BINARY) . ' -l ' . escapeshellarg("$wsite/p.php") . ' 2>&1'), 'No syntax errors'));
+    check('label empty after cleaning → marker removed', $writer->setMarker('p.php', 'title', '<>') === true && !str_contains($read(), 'papyr:title'));
+    check('… title back to <title>', ($row()['title'] ?? '') === 'Tab Title');
+    check('tags empty after cleaning → removed', $writer->setMarker('p.php', 'tags', ' , !!, ') === true && !array_key_exists('tags', $row()));
+    check('bad pin text → bare pin', $writer->setMarker('p.php', 'pin', 'top') === false && ($row()['pin'] ?? null) === true);
+
+    echo "removal and refusals\n";
+    check('remove pin', $writer->setMarker('p.php', 'pin', null) === true && !array_key_exists('pin', $row()));
+    check('remove absent → no-op', $writer->setMarker('p.php', 'pin', null) === false);
+    check('remove draft', $writer->setDraft('p.php', false) === true && empty($row()['draft']));
+    check('all markers gone → original bytes exactly', $read() === $page);
+    check('unknown name refused', $code(fn() => $writer->setMarker('p.php', 'order', '1')) === -2);
+    check('missing page → 404', $code(fn() => $writer->setMarker('nope.php', 'pin', '')) === PageWriter::ERR_NOT_FOUND);
+    check('sealed path refused', $code(fn() => $writer->setMarker('_x/p.php', 'pin', '')) === -2);
+    file_put_contents("$wsite/far.php", '<?php ' . str_repeat('/* pad */ ', 600) . ' ?><body></body>');
+    check('no spot in the first 4 KB → 422, untouched', $code(fn() => $writer->setMarker('far.php', 'tags', 'a')) === PageWriter::ERR_REFUSED
+        && !str_contains((string) file_get_contents("$wsite/far.php"), 'papyr:tags'));
+    $wscanner->markManaged('w', 'p.php', ['manually_edited' => false]);
+    $writer->setMarker('p.php', 'tags', 'kept');
+    check('manually_edited not set by Papyr\'s own edit', empty($row()['manually_edited']));
+
+    // A malformed marker whose "-->" sits lines later would take the page
+    // content with it if replaced or removed: refuse, leave the file alone.
+    $trap = "<body>\n<!-- papyr:title: T\n<p>real content</p>\n-->\n</body>";
+    file_put_contents("$wsite/trap.php", $trap);
+    check('malformed marker: replace refused, untouched', $code(fn() => $writer->setMarker('trap.php', 'title', 'New')) === PageWriter::ERR_REFUSED
+        && file_get_contents("$wsite/trap.php") === $trap);
+    check('malformed marker: remove refused, untouched', $code(fn() => $writer->setMarker('trap.php', 'title', null)) === PageWriter::ERR_REFUSED
+        && file_get_contents("$wsite/trap.php") === $trap);
+    check('other markers on that page still writable', $writer->setMarker('trap.php', 'pin', '') === true);
+
+    // Verify-and-restore: a page in a folder the Scanner ignores (css/) can be
+    // written but never read back, so the check after writing must fail and
+    // the original bytes must return.
+    @mkdir("$wsite/css", 0755, true);
+    file_put_contents("$wsite/css/x.php", "<body>\n<p>x</p>\n</body>");
+    $orig = (string) file_get_contents("$wsite/css/x.php");
+    check('unverifiable write → 422', $code(fn() => $writer->setMarker('css/x.php', 'tags', 'a')) === PageWriter::ERR_REFUSED);
+    check('… original bytes restored', file_get_contents("$wsite/css/x.php") === $orig);
 } catch (\Throwable $e) {
     check('no exception', false, get_class($e) . ': ' . $e->getMessage() . ' @' . $e->getLine());
 } finally {
