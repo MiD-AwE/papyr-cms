@@ -14,9 +14,31 @@
   `data-tags` on a page item when its node has `tags`, which the Scanner will supply in the
   next ADR-005 step.
 
+- **Page markers** (ADR-005 step 2): the Scanner reads `<!-- papyr:tags: a, b -->` (lowercased,
+  spaces become `-`, only `a–z 0–9 -`, 12 tags of up to 32 characters) and `<!-- papyr:pin -->`
+  / `<!-- papyr:pin: N -->` (N = 1–99; anything else counts as an unnumbered pin). Both go into
+  the manifest only when present and are removed when the marker is deleted. NavBuilder carries
+  `tags` and `pin` on page nodes and keeps its alphabetical order; tag chips now appear in the
+  nav filter for any site whose pages carry tags.
+- **Pins in the nav** (ADR-005 §3b): within each folder, pinned pages come first — numbered pins
+  by number, then unnumbered pins — and everything else stays where it was. Pins never move a
+  page out of its folder and affect only the sidebar, not the 3D map or the dashboard.
+  Pinned items carry a `pn-pinned` class (unstyled).
+
+### Changed
+- **Title order** (ADR-005 §3a): `<!-- papyr:title: … -->` now wins over `<title>`, then
+  `<h1>`, then the filename. It was third. Only a page that has both the marker and a
+  `<title>` changes label. Marker labels are cleaned when read: HTML tags, `<`, `>`, `--`,
+  line breaks and control characters are removed, 80 characters at most; a label that is
+  empty after cleaning falls through to `<title>`.
+- The manifest records `meta_version` (2). An older manifest is re-read once on the next scan
+  so existing pages pick up their markers; nothing is reported as modified.
+
 ### Upgrade notes
+- Nothing to do for the markers: the first scan after upgrading re-reads every page.
 - `nav.php` is site-owned. A site with its own `nav.php` gets no filter until it copies the
-  filter region, its CSS block and its script from this one. Nothing else changes.
+  filter region, its CSS block and its script from this one, and pins only if it also takes
+  `papyrNavPinOrder()`. Nothing else changes.
 
 ## 0.2.1 — 2026-12-02
 

@@ -1,6 +1,6 @@
 # ADR-005 — Page Tags, the Nav Filter, Title Order, Pins, and Marker Authoring
 
-**Status:** Proposed. Step 1 built: the nav filter box (§5) in `nav.php`, 2026-12-07. Scanner, writer and admin parts not started. · **Date:** 2026-12-07
+**Status:** Proposed. Built 2026-12-07: step 1, the nav filter box (§5); step 2, the Scanner, NavBuilder and nav pins (§3, §3a, §3b, §4, plus §6.4's read-side cleaning). Not started: `setMarker()` and the admin fields (§6.1–6.3). · **Date:** 2026-12-07
 **Author intent captured by:** design conversation with Chuck (MiD-AwE). The decisions in §2 are his.
 **Builds on:** ADR-001 §4 (NavBuilder is read-only and derived at render time), ADR-001 §5 (the in-file draft marker), ADR-002 §5 (the `papyr()` context and `window.PAPYR`).
 **Context:** This is part of "stage two" of `nav.php`, which keeps what the nav does and redesigns how it looks, including a collapsible rail and a new home for Settings. That visual work gets its own ADR. This one covers only categorization.
@@ -191,6 +191,11 @@ Proposals. Each one is small and mirrors existing draft handling.
 
 - **Read `papyr:pin`** in the same place as tags. Return `pin: false | true | int`
   (`true` = pinned without a number).
+- **Manifest upgrade (added while building):** `Scanner::META_VERSION` (now 2) is stored in
+  the manifest. An older manifest makes the next scan re-read every page's markers once,
+  even if no file changed, without reporting pages as modified or setting
+  `manually_edited`. Without this, existing pages would only pick up a marker after their
+  next edit.
 - **Reorder the title branches** to match §3a: test the `papyr:title` pattern first. This
   is the same function and the same pass, so no extra I/O.
 

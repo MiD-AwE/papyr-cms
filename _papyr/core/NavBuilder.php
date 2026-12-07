@@ -36,6 +36,10 @@ class NavBuilder
                 'cms_managed' => $page['cms_managed'] ?? false,
                 'mtime'       => $page['mtime'] ?? null,
                 'draft'       => !empty($page['draft']),
+                // ADR-005: carried, not acted on. The sort above stays alphabetical
+                // for every consumer; only the site's nav.php reorders by pin.
+                'tags'        => array_values(array_filter((array) ($page['tags'] ?? []), 'is_string')),
+                'pin'         => self::pin($page['pin'] ?? false),
                 'is_dir'      => false,
                 'children'    => [],
             ];
@@ -50,6 +54,14 @@ class NavBuilder
             }
             self::insert($node[$part]['children'], $parts, $fullPath, $page);
         }
+    }
+
+    /** false | true | 1–99 — anything else in a (hand-edited) manifest reads as no pin. */
+    private static function pin(mixed $pin): bool|int
+    {
+        if ($pin === true) return true;
+        if (is_int($pin) && $pin >= 1 && $pin <= 99) return $pin;
+        return false;
     }
 
     private static function humanize(string $name): string

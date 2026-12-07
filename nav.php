@@ -150,10 +150,29 @@ $_papyrTree        = NavBuilder::tree($_papyrPages);   // nav tree, drafts never
 
 $_papyrReady = true;
 
+/**
+ * Pins (ADR-005 §3b), applied per directory level, in the nav only: pinned
+ * pages first — numbered pins by number, then unnumbered pins — then
+ * everything else exactly as NavBuilder ordered it. Stable, so equal pins and
+ * all unpinned items keep their alphabetical order. Folders are never pinned.
+ */
+function papyrNavPinOrder(array $nodes): array
+{
+    $rank = static function (array $n): int {
+        $pin = empty($n['is_dir']) ? ($n['pin'] ?? false) : false;
+        if (is_int($pin)) return $pin;          // 1–99
+        return $pin === true ? 100 : 1000;      // unnumbered pins, then the rest
+    };
+    $list = array_values($nodes);
+    $keys = array_keys($list);
+    usort($keys, static fn(int $a, int $b): int => [$rank($list[$a]), $a] <=> [$rank($list[$b]), $b]);
+    return array_map(static fn(int $k): array => $list[$k], $keys);
+}
+
 // Recursive renderer — outputs <li> elements into the <ul> below
 function papyrNavTree(array $nodes, string $active, int $depth = 0, string $urlBase = '/'): void
 {
-    foreach ($nodes as $node) {
+    foreach (papyrNavPinOrder($nodes) as $node) {
         if ($node['is_dir']) {
             echo '<li class="pn-dir">';
             echo '<span class="pn-dir-label">'
@@ -168,7 +187,11 @@ function papyrNavTree(array $nodes, string $active, int $depth = 0, string $urlB
         } else {
             $href  = $urlBase . htmlspecialchars($node['path'], ENT_QUOTES, 'UTF-8');
             $label = htmlspecialchars($node['title'], ENT_QUOTES, 'UTF-8');
-            $cls   = ($node['path'] === $active) ? ' class="pn-active"' : '';
+            $classes = array_filter([
+                $node['path'] === $active ? 'pn-active' : '',
+                !empty($node['pin']) ? 'pn-pinned' : '',     // position only; unstyled by default
+            ]);
+            $cls   = $classes === [] ? '' : ' class="' . implode(' ', $classes) . '"';
             // Tags for the nav filter (ADR-005 §5.1). Empty until the Scanner reads
             // papyr:tags; the attribute is simply left off when there are none.
             $tags  = array_filter((array) ($node['tags'] ?? []), 'is_string');

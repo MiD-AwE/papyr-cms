@@ -146,7 +146,9 @@ lists more than one entry.
 - `scan(): array` — full scan, diff report (new/modified/deleted)
 - `getPages(string $siteKey, bool $forceScan = false): array`
 - `markManaged(string $siteKey, string $relPath, array $meta = []): void`
-- Title extraction priority: `<title>` → `<h1>` → `<!-- papyr:title: ... -->` → humanized filename
+- Title extraction priority (ADR-005 §3a): `<!-- papyr:title: ... -->` → `<title>` → `<h1>` → humanized filename. Marker labels pass `Scanner::cleanLabel()` (strip tags, no `<` `>` `--`, no control chars/line breaks, 80 chars); empty after cleaning falls through
+- Markers (ADR-005): `papyr:tags` → `tags` (`normalizeTags()`: lowercase, spaces → `-`, `[a-z0-9-]`, ≤12 × ≤32 chars), `papyr:pin` / `papyr:pin: N` → `pin` (`parsePin()`: `true` or 1–99; other values → `true`, logged). First marker of each kind wins; all read before the title branches so no title path drops them. `applyMeta()` sets optional keys when present and **unsets** them when the marker is gone
+- `META_VERSION` (2) is saved as the manifest's `meta_version`; an older manifest re-reads every page's meta on the next scan without reporting `modified` or setting `manually_edited`. **Bump it whenever extractMeta() learns a new marker.**
 - Draft detection: `<!-- papyr:draft -->` in first 4KB → `draft: true` in manifest; excluded from nav, still servable
 - Reads only first 4KB of each file (performance)
 - **Any `_`-prefixed directory is ignored automatically** — this is how the engine stays invisible to its own scanner without a hand-maintained ignore list
@@ -155,6 +157,7 @@ lists more than one entry.
 ### `_papyr/core/NavBuilder.php`
 - `NavBuilder::tree(array $pages): array` — builds a nested tree from flat manifest pages
 - Excludes drafts, sorts keys, nests by `/`-separated path segments
+- Carries `tags` (list, `[]` when none) and `pin` (`false|true|1–99`) on page nodes but **never reorders by them** — every consumer gets alphabetical order; only the site's `nav.php` applies pins (`papyrNavPinOrder()`)
 - Read-only: does not build hrefs itself — callers (`nav.php`) combine `node['path']` with their own resolved base path
 - `tree($pages, includeDrafts: true)` keeps drafts (with a `draft` flag on each page node). Opt-in only — the nav never passes it; the admin's 3D site map does.
 
@@ -216,7 +219,8 @@ lists more than one entry.
 - **One WebGL instance per page.** `canvas.js` reuses an existing `window.THREE` (the `site-map` plugin ships a second copy of Three.js, also claiming that global) and initialises only the first `canvas` band; any other keeps its CSS gradient.
 
 ### Tests
-`php _papyr/tests/<name>-test.php` for panel, plugins, themes, templates, sections, starters, deny, comments, pages, hsl, addpage, mapcard. `deny` and `comments` run XAMPP's Apache unprivileged (`startApache()`); `hsl`, `addpage` and `mapcard` need headless Chromium (mapcard with SwiftShader WebGL). Each prints SKIP and exits 0 when its tool is missing.
+`php _papyr/tests/<name>-test.php` for panel, plugins, themes, templates, sections, starters, deny, comments, pages, hsl, addpage, mapcard, markers (ADR-005 Scanner/NavBuilder: tags, pins, title order, cleaning, manifest removal, the `meta_version` upgrade).
+**Known false failures when run as root** (e.g. a container): the "unwritable folder/page" checks in `starters` (3), `mapcard` (3) and `pages` (1) need a non-root user, because root writes through `chmod`. `deny` and `comments` run XAMPP's Apache unprivileged (`startApache()`); `hsl`, `addpage` and `mapcard` need headless Chromium (mapcard with SwiftShader WebGL). Each prints SKIP and exits 0 when its tool is missing.
 Site-owned, and the engine tests do **not** cover these (they build scratch sites with invented starters and never read `_templates/`):
 - `php _templates/test.php` — renders all 8 real starters through the real `Starters`/`PageWriter` in a throw-away copy of the site, twice each (title only; then every field carrying PHP/script/quote-breaking payloads). Asserts: page starts with `<?php`; no field adds PHP or a `papyr_plugin()` call (counted inside real `<?php … ?>` blocks, since the payload also appears as inert text); every band resolves to a section that exists; each starter calls exactly its expected plugins, `function_exists`-guarded; exactly one `<main>` per page, and none when a live `mindmap` band supplies it. Plus kit-wide: every section is in `list.html.twig`'s `known` list and has its `.css`, no `100vw`, no CDN. And drafts: every starter rendered with `draft` set lands `<!-- papyr:draft -->` inside the 4 KB window `Scanner` reads *and* comes back flagged from `Scanner` itself (a `<head>` grown past 4 KB would publish a page silently), one written without it comes back unflagged, and `make-demo.php --dry-run` is run both ways to pin the default. Add a case when you add a starter.
 - `php _plugins/research/test.php` — the research reader's admin/visitor split, that its claims are legal `MapTree` nodes, and the page↔topic mapping both ways (including the nested-plus-hyphen case the old inversion dropped).
@@ -265,6 +269,7 @@ Site-owned, and the engine tests do **not** cover these (they build scratch site
 - Pages boot before output: `define('PAPYR_DEFER_NAV', true);` + walk-up `require_once` above `<!DOCTYPE>`, then `<?php papyr_nav(); ?>` after `<body>`. Without the define, the last line of nav.php renders immediately (legacy pages keep working, but only get a session while PHP is still buffering output).
 - Missing `_papyr/` → `error_log()` and return; `papyr_nav()` renders nothing (no fatal).
 - **Nav filter (ADR-005 §5, built 2026-12-07):** `#pn-filter` box above `#pn-tree`, emitted `hidden` and revealed by script (no JS → full tree, no dead control). Matches title + ancestor folder names + `data-tags`; tag chips (`#pn-chips`) render only when some page `<li>` has `data-tags`, which `papyrNavTree()` writes from `node['tags']` (empty until the Scanner reads `papyr:tags`). Only hides `<li>`s — never reorders. Active page always shown; first Escape clears, second falls through to the drawer. State in `sessionStorage` key `papyr-nav-filter:{basePath}`, never URL/server. Not covered by `panel-test.php` yet.
+- **Pins (ADR-005 §3b):** `papyrNavPinOrder()` reorders each level before `papyrNavTree()` prints it — numbered pins by number, then unnumbered pins, then the rest in NavBuilder's order (stable). Folders are never pinned; pinned `<li>`s get `pn-pinned` (unstyled).
 
 ---
 
@@ -360,7 +365,7 @@ requests — a POST can always be sent without going through the UI.
 - Always check `json_last_error()` after `json_decode`.
 - Manifest schema: `{ last_scanned, sites: { [siteKey]: { root, label,
   last_scanned, pages: { [relPath]: { mtime, size, ext, filename, title,
-  cms_managed, draft?, manually_edited? } } } } }`
+  cms_managed, draft?, tags?, pin?, manually_edited? } } } }, meta_version }`
 
 ### Twig
 - Twig 3.x via Composer. Template files: `.html.twig`.
