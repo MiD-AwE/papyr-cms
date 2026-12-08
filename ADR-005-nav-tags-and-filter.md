@@ -299,6 +299,26 @@ lists the page, not what the page says.
 | **Pin to top of folder** | `<!-- papyr:pin -->` or `<!-- papyr:pin: N -->` | A checkbox, plus an optional small number field (1–99) that is enabled only when the box is ticked. Hint text: "Lists this page first in its folder's menu. Add a number to order several pins." |
 | *Type* | — | **Not a field.** Once ADR-006 is accepted, the chosen starter implies the type (Release → `release`, Blog → `blog`). An advanced override may come later. |
 
+**Page-name clash (decided 2026-12-08, from the mockup).** Today a name that is
+taken is only refused on submit (409). Instead the "page name" field checks as you type,
+against the pages the Scanner already knows in the chosen folder:
+
+- A free name shows the current hint: "creates bit.php · never replaces an existing file".
+- A taken name replaces it with a warning, **"bit.php already exists. Papyr never
+  replaces a file."**, and a **Use bit-2.php** button offering the next free name: `-2`,
+  `-3` … up to `-99`, skipping names that are also taken. `bit-2` taken offers `bit-3`, and
+  a name that already ends in `-N` is counted from its base. A dash, not `_01`: page names
+  allow only `a–z 0–9 -`, and `_` starts the sealed, scanner-invisible names.
+- Nothing happens until it is clicked, or another name is typed. **Create page** stays
+  disabled while the name is taken or invalid.
+- The draft choice stays separate: the hint suggests ticking Draft for a version to compare,
+  but never ticks it.
+- **The server stays the gate.** `create()` still refuses to overwrite (409). On a 409,
+  `pages.php` adds `suggest` (the next free name, worked out the same way at that moment) to
+  its reply, so a race between two tabs ends with an offer, not a dead end.
+- **Deferred:** saving automatically under a suffixed name. Not until admin page editing
+  exists, and then only as an explicit choice.
+
 The starter templates don't change. The markers are placed by the writer after rendering,
 the same way the draft marker is placed today, so no starter needs a new variable.
 
