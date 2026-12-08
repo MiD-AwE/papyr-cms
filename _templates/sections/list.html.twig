@@ -23,7 +23,7 @@
         root: relative prefix to the site root.
 
   Modifiers (all optional):
-    tone     ink | band | alt | accent | bare      — default: alternates
+    tone     ink | soft | band | alt | accent | bare — default: alternates
     width    prose | content | wide | full         — default: per type
     pad      none | tight | normal | loose         — default: normal
     align    start | center                        — default: start
@@ -35,7 +35,7 @@
 {% set darkTypes = ['hero', 'cta', 'canvas', 'mindmap'] %}
 {#- default inner measure per type; anything unlisted gets 'content' -#}
 {% set widthFor = {'prose': 'prose', 'quote': 'prose', 'banner': 'wide', 'canvas': 'wide', 'mindmap': 'full'} %}
-{% set tones  = ['ink', 'band', 'alt', 'accent', 'bare'] %}
+{% set tones  = ['ink', 'soft', 'band', 'alt', 'accent', 'bare'] %}
 {% set widths = ['prose', 'content', 'wide', 'full'] %}
 {% set pads   = ['none', 'tight', 'normal', 'loose'] %}
 {#- which {name}.js files each section type needs; each file is emitted once.

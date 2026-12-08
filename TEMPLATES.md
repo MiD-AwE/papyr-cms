@@ -353,7 +353,7 @@ takes the same six keys, resolved to classes defined once in
 
 | Key | Values | What it changes |
 |---|---|---|
-| `tone` | `ink` · `band` · `alt` · `accent` · `bare` | background **and** its matching ink |
+| `tone` | `ink` · `soft` · `band` · `alt` · `accent` · `bare` | background **and** its matching ink (`soft`: a dark band one step lighter than `ink`, for reading under a dark hero) |
 | `width` | `prose` (44rem) · `content` (1240px) · `wide` (1600px) · `full` | the inner measure |
 | `pad` | `none` · `tight` · `normal` · `loose` | vertical rhythm |
 | `align` | `start` · `center` | text alignment in the band |

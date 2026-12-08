@@ -57,6 +57,10 @@ our latest state it's getting ugly."*
    children are plain names: `config/`, `templates/`, `plugins/`, `partials/`, `trash/`.
 4. **Gradual, never a flag day.** The new location wins and the old one is still read
    (§4), until a later minor version removes the fallback with notice (§7).
+5. **`_clip-ons/` is the bridge between the site and the engine, not a home for content**
+   (Chuck, 2026-12-08). It holds what tells `_papyr/` how to serve *this* site: config,
+   templates, plugins, partials. Content stays where "the web guy" finds it without opening
+   a protected `_` folder, so **`data/` stays at the root**.
 
 ---
 
@@ -78,8 +82,8 @@ site-root/
 **Not moving (deliberately):**
 
 - `data/`: it's *content* (themes, blog posts, products, research claims, comments),
-  not configuration. It stays at the root where pages and people expect it. Its private
-  parts keep their own deny rules (`data/comments/`, `data/research/`). *(Open question 1.)*
+  not configuration. It stays at the root where pages and people expect it (decision 5).
+  Its private parts keep their own deny rules (`data/comments/`, `data/research/`).
 - `assets/`: public files, served as they are.
 - `nav.php`: the site spine every page includes by walking up to it. Moving it would
   change every page's boot line. *(Open question 2.)*
@@ -248,8 +252,7 @@ ADR-007" note, not a rewrite), `CHANGELOG.md`.
 
 ## 11. Open questions
 
-1. **`data/`.** Stay at the root (content), as proposed, or move its private parts
-   (`comments/`, `research/`) under `_clip-ons/` so the root has no deny-ruled folders at all?
+1. ~~`data/`~~ **Settled 2026-12-08:** stays at the root (decision 5).
 2. **`nav.php`.** It stays at the root for now. A later ADR could make it a clip-on with a
    tiny root shim, if the stage-two nav work wants that.
 3. **Engine-written folders inside `_papyr/`** (`cache/`, `config/` legacy): unchanged

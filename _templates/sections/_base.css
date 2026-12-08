@@ -23,6 +23,8 @@
   --ps-c-on-dark:     var(--text, #e8edf2);
   --ps-c-on-dark-dim: var(--text-dim, #9fb0bd);
   --ps-c-card-dark:   hsl(var(--ps-lh) calc(var(--ps-ls) * 1.1) 14%);
+  --ps-c-soft:        hsl(var(--ps-lh) calc(var(--ps-ls) * 1.1) 10%);
+  --ps-c-card-soft:   hsl(var(--ps-lh) calc(var(--ps-ls) * 1.1) 15%);
   --ps-c-line-dark:   var(--border-bright, rgba(120, 150, 170, .3));
   --ps-c-light:       hsl(var(--ps-lh) calc(var(--ps-ls) * .5) 96%);
   --ps-c-light-2:     hsl(var(--ps-lh) calc(var(--ps-ls) * .5) 93%);
@@ -102,6 +104,19 @@
   --ps-band-bg: var(--ps-c-light-2); --ps-band-alt: var(--ps-c-light-2);
   --ps-card-bg: var(--ps-c-card-light); --ps-band-line: var(--ps-c-line-light);
   --ps-band-ink: var(--ps-c-on-light); --ps-band-text: var(--ps-c-on-light-dim);
+}
+/* soft: a dark band one step up from ink, for long reading on a dark site
+   without the glare of a light band. Same light ink as ink, same theme hue. */
+.ps-t-soft {
+  background: var(--ps-c-soft);
+  --ps-on: var(--ps-c-on-dark); --ps-on-dim: var(--ps-c-on-dark-dim);
+  --ps-on-accent: var(--ps-c-accent); --ps-on-line: var(--ps-c-line-dark);
+  --ps-on-card: var(--ps-c-card-soft);
+  --ps-ink: var(--ps-c-soft);       --ps-text: var(--ps-c-on-dark);
+  --ps-dim: var(--ps-c-on-dark-dim); --ps-accent-deep: var(--ps-c-accent);
+  --ps-band-bg: var(--ps-c-soft);   --ps-band-alt: var(--ps-c-soft);
+  --ps-card-bg: var(--ps-c-card-soft); --ps-band-line: var(--ps-c-line-dark);
+  --ps-band-ink: var(--ps-c-on-dark); --ps-band-text: var(--ps-c-on-dark-dim);
 }
 /* accent is a light cyan by default: ink on it is the dark colour, not white */
 .ps-t-accent {

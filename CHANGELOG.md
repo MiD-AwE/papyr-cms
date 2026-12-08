@@ -3,6 +3,13 @@
 ## Unreleased
 
 ### Added
+- **Drafts in the admin's nav.** Signed in as admin, the sidebar lists drafts where they
+  live, in italics with a dashed `draft` badge, and the filter gains a `drafts · N` chip
+  that narrows to them. Visitors still never see a draft (ADR-001 §5 unchanged for them).
+- **`soft` tone** for sections: a dark band one step lighter than `ink`, using the theme's
+  hue, for reading under a dark hero without the glare of a light band. The Blog starter's
+  feed now uses it. An existing blog page keeps its old band until you change `ps-t-band` to
+  `ps-t-soft` in its file (or re-run `make-demo.php --force` for the demo).
 - **Nav filter box** (ADR-005 §5, step 1): a "Filter pages…" box at the top of the sidebar
   narrows the tree as you type, matching page titles and the folder names above them. It
   only hides pages and never reorders them. Matching folders stay, empty ones fold away,

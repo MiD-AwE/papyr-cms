@@ -190,12 +190,17 @@ function papyrNavTree(array $nodes, string $active, int $depth = 0, string $urlB
             $classes = array_filter([
                 $node['path'] === $active ? 'pn-active' : '',
                 !empty($node['pin']) ? 'pn-pinned' : '',     // position only; unstyled by default
+                !empty($node['draft']) ? 'pn-draft' : '',    // only ever present for the admin
             ]);
             $cls   = $classes === [] ? '' : ' class="' . implode(' ', $classes) . '"';
             // Tags for the nav filter (ADR-005 §5.1). Empty until the Scanner reads
             // papyr:tags; the attribute is simply left off when there are none.
             $tags  = array_filter((array) ($node['tags'] ?? []), 'is_string');
             $data  = $tags === [] ? '' : ' data-tags="' . htmlspecialchars(implode(' ', $tags), ENT_QUOTES, 'UTF-8') . '"';
+            if (!empty($node['draft'])) {
+                // The title may be shortened to fit; the badge never is.
+                $label = '<span class="pn-label">' . $label . '</span><span class="pn-badge">draft</span>';
+            }
             echo "<li{$cls}{$data}><a href=\"{$href}\">{$label}</a></li>";
         }
     }
@@ -257,7 +262,9 @@ function papyr_nav(): void
     $_papyrTheme       = $p->page['theme']['values'];
     $_papyrUrlBase     = $p->url();
     $_papyrLabel       = $p->site['label'];
-    $_papyrTree        = NavBuilder::tree($p->tree['pages']);   // sidebar never lists drafts
+    // Visitors never see drafts. The admin sees them in place, marked, so the
+    // list of unfinished pages is in view on every page (ADR-001 §5 badge).
+    $_papyrTree        = NavBuilder::tree($p->tree['pages'], includeDrafts: $p->isAdmin());
     $_papyrActive      = $p->page['path'];
     $_papyrIsMember    = $p->isMember();
     $_papyrInviteReady = $p->site['invites'];
@@ -422,6 +429,21 @@ body {
   border-color: color-mix(in srgb, var(--accent) 60%, transparent);
   background: color-mix(in srgb, var(--accent) 8%, transparent);
 }
+.pn-tree li.pn-draft > a { font-style: italic; opacity: .72; display: flex; align-items: center; gap: .35rem; }
+.pn-tree li.pn-draft .pn-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pn-tree li.pn-draft > a:hover { opacity: 1; }
+.pn-badge {
+  flex-shrink: 0; padding: 0 .4rem;
+  font-size: .55rem; font-style: normal; letter-spacing: .08em;
+  border: 1px dashed color-mix(in srgb, var(--accent2, #e0672a) 70%, transparent);
+  color: var(--accent2, #e0672a); border-radius: 999px; vertical-align: 1px;
+}
+.pn-chips button.pn-chip-draft { border-style: dashed; }
+.pn-chips button.pn-chip-draft[aria-pressed="true"] {
+  color: var(--accent2, #e0672a);
+  border-color: color-mix(in srgb, var(--accent2, #e0672a) 70%, transparent);
+  background: color-mix(in srgb, var(--accent2, #e0672a) 8%, transparent);
+}
 .pn-empty {
   padding: .6rem 1rem; font-size: .66rem; color: var(--text-dim);
 }
@@ -566,17 +588,23 @@ body {
     return parts.join(' ').toLowerCase();
   });
 
-  // Chips: only when some visible page carries a tag (ADR-005 §5.1).
+  // Chips: only when some visible page carries a tag (ADR-005 §5.1). Drafts
+  // reach this nav only for the admin; when there are any, a "drafts · N"
+  // chip (key DRAFTS, which no real tag can equal) narrows to them.
+  var DRAFTS = ':drafts';
+  var drafts = pages.filter(function (li) { return li.classList.contains('pn-draft'); }).length;
   var allTags = {};
   pages.forEach(function (li) { tagsOf(li).forEach(function (t) { allTags[t] = true; }); });
   var tagList = Object.keys(allTags).sort();
+  if (drafts) { tagList.unshift(DRAFTS); allTags[DRAFTS] = true; }
   if (state.tag && !allTags[state.tag]) state.tag = '';
   var chips = [];
   if (tagList.length && chipRow) {
     [''].concat(tagList).forEach(function (t) {
       var b = document.createElement('button');
       b.type = 'button';
-      b.textContent = t || 'All';
+      b.textContent = t === DRAFTS ? 'drafts · ' + drafts : (t || 'All');
+      if (t === DRAFTS) b.className = 'pn-chip-draft';
       b.setAttribute('data-tag', t);
       b.addEventListener('click', function () {
         if (t === '') { state.q = ''; input.value = ''; state.tag = ''; }
@@ -606,7 +634,9 @@ body {
       if (active) {
         var tags = tagsOf(li);
         var text = haystack[idx] + ' ' + tags.join(' ');
-        ok = (!q || text.indexOf(q) !== -1) && (!state.tag || tags.indexOf(state.tag) !== -1);
+        var tagOk = !state.tag
+          || (state.tag === DRAFTS ? li.classList.contains('pn-draft') : tags.indexOf(state.tag) !== -1);
+        ok = (!q || text.indexOf(q) !== -1) && tagOk;
       }
       if (ok) matched++;
       // The active page always shows, so the visitor never loses their place.
